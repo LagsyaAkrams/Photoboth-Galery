@@ -1,0 +1,870 @@
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzhUlI94Eol7kNXd8ge3_yLE1BI7PfauT6kAWvCWkvdNVOw7zedIdT8tnG4UByiX5cm/exec';
+
+let enteredPin = '';
+let activePin = '';
+let galleryData = { galleryTitle: 'Galeri Berdua', subtitle: '', photos: [] };
+let activeAlbum = 'Semua';
+let filteredPhotos = [];
+let visibleLimit = 12;
+let currentIdx = 0;
+let slideTimer = null;
+const base64Cache = {};
+const fallbackQueue = [];
+let isProcessingFallback = false;
+
+let boothStream = null;
+let boothShots = [];
+let selectedTemplate = 'floral_pink';
+let isCapturing = false;
+
+async function callBackend(action, payload = {}) {
+  const response = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, ...payload })
+  });
+  const json = await response.json();
+  if (!json.ok) {
+    throw new Error(json.error || 'Terjadi kesalahan pada server.');
+  }
+  return json.data;
+}
+
+function getIndoDateShort() {
+  const now = new Date();
+  const d = String(now.getDate()).padStart(2, '0');
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const y = String(now.getFullYear()).slice(-2);
+  return { d, m, y, full: `${d}.${m}.20${y}` };
+}
+
+function getMaxShotsForTemplate(tpl) {
+  return tpl === 'pink_film' ? 3 : 4;
+}
+
+async function openPhotobox() {
+  openModal('photoboxModal');
+  updateMiniSlots();
+  renderBoothCanvas();
+
+  const videoEl = document.getElementById('boothVideo');
+  const hintEl = document.getElementById('cameraFallbackHint');
+  const btnAuto = document.getElementById('btnLiveAuto');
+  const btnSnap = document.getElementById('btnLiveSnap');
+
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Browser tidak mendukung kamera');
+    }
+    boothStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false
+    });
+    videoEl.srcObject = boothStream;
+    videoEl.style.display = 'block';
+    hintEl.style.display = 'none';
+    btnAuto.style.display = 'inline-block';
+    btnSnap.style.display = 'inline-block';
+  } catch (err) {
+    videoEl.style.display = 'none';
+    hintEl.style.display = 'flex';
+    btnAuto.style.display = 'none';
+    btnSnap.style.display = 'none';
+  }
+}
+
+function closePhotobox() {
+  if (boothStream) {
+    boothStream.getTracks().forEach(t => t.stop());
+    boothStream = null;
+  }
+  closeModal('photoboxModal');
+}
+
+function selectTemplate(tpl, el) {
+  selectedTemplate = tpl;
+  document.querySelectorAll('.tpl-opt').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  updateMiniSlots();
+  renderBoothCanvas();
+}
+
+function resetBoothShots() {
+  boothShots = [];
+  updateMiniSlots();
+  renderBoothCanvas();
+}
+
+function updateMiniSlots() {
+  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
+  const wrap = document.getElementById('miniSlots');
+  wrap.style.gridTemplateColumns = `repeat(${maxSlots}, 1fr)`;
+  wrap.innerHTML = Array.from({ length: maxSlots }, (_, i) => {
+    if (boothShots[i]) {
+      return `<div class="slot-thumb"><img src="${boothShots[i].src}"></div>`;
+    }
+    return `<div class="slot-thumb">Pose ${i + 1}</div>`;
+  }).join('');
+}
+
+function grabFrameFromVideo() {
+  const video = document.getElementById('boothVideo');
+  if (!video || !video.videoWidth) return null;
+
+  const tmp = document.createElement('canvas');
+  tmp.width = video.videoWidth;
+  tmp.height = video.videoHeight;
+  const tctx = tmp.getContext('2d');
+  tctx.translate(tmp.width, 0);
+  tctx.scale(-1, 1);
+  tctx.drawImage(video, 0, 0, tmp.width, tmp.height);
+
+  const flash = document.getElementById('flashOverlay');
+  flash.style.opacity = '0.9';
+  setTimeout(() => { flash.style.opacity = '0'; }, 180);
+
+  const img = new Image();
+  img.src = tmp.toDataURL('image/jpeg', 0.92);
+  return img;
+}
+
+function captureSingleNow() {
+  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
+  if (boothShots.length >= maxSlots) boothShots = [];
+  const img = grabFrameFromVideo();
+  if (!img) return alert('Kamera belum siap. Gunakan tombol "Kamera HP" atau "Pilih Galeri".');
+  img.onload = () => {
+    boothShots.push(img);
+    updateMiniSlots();
+    renderBoothCanvas();
+  };
+}
+
+async function startAutoCapture() {
+  if (isCapturing) return;
+  const video = document.getElementById('boothVideo');
+  if (!video || !video.videoWidth) {
+    return alert('Kamera belum siap. Gunakan tombol "Kamera HP" atau "Pilih Galeri".');
+  }
+
+  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
+  isCapturing = true;
+  boothShots = [];
+  updateMiniSlots();
+  const cdEl = document.getElementById('countdownOverlay');
+
+  for (let pose = 0; pose < maxSlots; pose++) {
+    cdEl.style.display = 'block';
+    for (let sec = 3; sec >= 1; sec--) {
+      cdEl.textContent = sec;
+      await new Promise(r => setTimeout(r, 850));
+    }
+    cdEl.style.display = 'none';
+    const img = grabFrameFromVideo();
+    if (img) {
+      await new Promise(r => { img.onload = r; });
+      boothShots.push(img);
+      updateMiniSlots();
+      renderBoothCanvas();
+    }
+    await new Promise(r => setTimeout(r, 450));
+  }
+  isCapturing = false;
+}
+
+function addSingleCameraShot(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
+  if (boothShots.length >= maxSlots) boothShots = [];
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      boothShots.push(img);
+      updateMiniSlots();
+      renderBoothCanvas();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function loadPhotosFromDevice(input) {
+  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
+  const files = Array.from(input.files || []).slice(0, maxSlots);
+  if (!files.length) return;
+  boothShots = [];
+  let loaded = 0;
+  files.forEach((f, idx) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        boothShots[idx] = img;
+        loaded++;
+        if (loaded === files.length) {
+          updateMiniSlots();
+          renderBoothCanvas();
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(f);
+  });
+  input.value = '';
+}
+
+function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 6) {
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, radius);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  ctx.clip();
+
+  if (filterType === 'bw') {
+    ctx.filter = 'grayscale(100%) contrast(1.08)';
+  } else if (filterType === 'soft') {
+    ctx.filter = 'brightness(1.06) contrast(0.96) saturate(1.08) sepia(0.08)';
+  } else {
+    ctx.filter = 'sepia(0.06) saturate(1.04)';
+  }
+
+  if (img) {
+    const ir = img.width / img.height;
+    const tr = w / h;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (ir > tr) {
+      sw = img.height * tr;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / tr;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#f3e6de';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#b09383';
+    ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Slot Foto', x + w / 2, y + h / 2 + 8);
+  }
+  ctx.restore();
+}
+
+function drawFlower(ctx, cx, cy, size) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#fffdf9';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.55, size * 0.28, size * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#e5a96d';
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderBoothCanvas() {
+  const canvas = document.getElementById('boothCanvas');
+  const ctx = canvas.getContext('2d');
+  const filterType = document.getElementById('boothFilter').value;
+  const dateInfo = getIndoDateShort();
+
+  if (selectedTemplate === 'cream_scrapbook') {
+    canvas.width = 1080;
+    canvas.height = 1350;
+
+    ctx.fillStyle = '#f7efe6';
+    ctx.fillRect(0, 0, 1080, 1350);
+
+    ctx.fillStyle = 'rgba(180, 150, 130, 0.16)';
+    for (let gx = 30; gx < 1080; gx += 36) {
+      for (let gy = 30; gy < 1350; gy += 36) {
+        ctx.beginPath(); ctx.arc(gx, gy, 2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(92, 67, 53, 0.16)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(85, 85, 910, 1180);
+    ctx.restore();
+
+    const positions = [
+      [125, 130], [555, 130],
+      [125, 600], [555, 600]
+    ];
+    positions.forEach((pos, idx) => {
+      drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType);
+    });
+
+    ctx.fillStyle = '#6e473b';
+    ctx.font = '700 42px "Playfair Display", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('WITH LOVE', 540, 1135);
+
+    ctx.fillStyle = '#b86b7a';
+    ctx.font = '600 32px "Caveat", cursive';
+    ctx.fillText(`Lagsya & Alisya  •  ${dateInfo.full}`, 540, 1195);
+
+    drawFlower(ctx, 135, 1180, 34);
+    drawFlower(ctx, 945, 1180, 34);
+    return;
+  }
+
+  if (selectedTemplate === 'pink_film') {
+    canvas.width = 900;
+    canvas.height = 1350;
+
+    ctx.fillStyle = '#df6589';
+    ctx.fillRect(0, 0, 900, 1350);
+
+    ctx.save();
+    ctx.fillStyle = '#fff5f7';
+    ctx.font = 'italic 700 84px "Playfair Display", serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Our', 65, 420);
+    ctx.fillText('Sweet', 65, 515);
+    ctx.fillText('Story', 65, 610);
+
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('LAGSYA & ALISYA', 68, 700);
+    ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(dateInfo.full, 68, 735);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(410, -20);
+    ctx.rotate(-0.04);
+    ctx.fillStyle = '#fffaf7';
+    ctx.fillRect(0, 0, 420, 1410);
+
+    ctx.fillStyle = '#df6589';
+    for (let fy = 30; fy < 1390; fy += 48) {
+      ctx.fillRect(14, fy, 18, 26);
+      ctx.fillRect(388, fy, 18, 26);
+    }
+
+    for (let i = 0; i < 3; i++) {
+      const y = 55 + i * 440;
+      drawCoverImage(ctx, boothShots[i], 48, y, 324, 410, filterType, 4);
+    }
+    ctx.restore();
+    return;
+  }
+
+  canvas.width = 600;
+  canvas.height = 1760;
+
+  if (selectedTemplate === 'floral_pink') {
+    ctx.fillStyle = '#f8dce0';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    [110, 195, 300, 405, 490].forEach((fx, i) => {
+      drawFlower(ctx, fx, i % 2 === 0 ? 52 : 66, 26);
+      drawFlower(ctx, fx, i % 2 === 0 ? 1705 : 1690, 26);
+    });
+
+    for (let i = 0; i < 4; i++) {
+      const y = 120 + i * 380;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(46, y - 6, 508, 356);
+      drawCoverImage(ctx, boothShots[i], 52, y, 496, 344, filterType);
+    }
+
+    ctx.fillStyle = '#4e362c';
+    ctx.font = '700 34px "Caveat", cursive';
+    ctx.textAlign = 'left';
+    ctx.fillText('Enjoy Life', 64, 452);
+    ctx.textAlign = 'right';
+    ctx.fillText('You are loved', 536, 832);
+    ctx.textAlign = 'left';
+    ctx.fillText(`Be happy ♥  (${dateInfo.full})`, 64, 1592);
+
+  } else if (selectedTemplate === 'maroon_stamp') {
+    ctx.fillStyle = '#6b272c';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.fillStyle = '#f9ebe0';
+    ctx.font = 'italic 700 40px "Playfair Display", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Photo Booth', 300, 74);
+
+    ctx.fillStyle = '#fdf7f0';
+    ctx.fillRect(58, 105, 484, 1545);
+    ctx.fillStyle = '#6b272c';
+    for (let sy = 115; sy < 1645; sy += 26) {
+      ctx.beginPath(); ctx.arc(58, sy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(542, sy, 8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const y = 135 + i * 365;
+      drawCoverImage(ctx, boothShots[i], 82, y, 436, 340, filterType);
+    }
+
+    ctx.save();
+    ctx.fillStyle = '#7c1f26';
+    ctx.beginPath(); ctx.arc(495, 1605, 44, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a33b43';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(495, 1605, 33, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#f9ebe0';
+    ctx.font = '700 24px "Playfair Display", serif';
+    ctx.fillText('L&A', 495, 1613);
+    ctx.restore();
+
+    ctx.fillStyle = '#6b272c';
+    ctx.font = '700 28px "Caveat", cursive';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Lagsya & Alisya • ${dateInfo.full}`, 86, 1622);
+
+  } else if (selectedTemplate === 'brown_polka') {
+    ctx.fillStyle = '#2d211d';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.fillStyle = '#f5ede6';
+    const dots = [
+      [75, 220], [525, 160], [65, 580], [535, 520],
+      [80, 960], [520, 890], [65, 1340], [530, 1280], [95, 1630]
+    ];
+    dots.forEach(pt => {
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 12, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.fillStyle = '#f5ede6';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(dateInfo.d, 68, 95);
+    ctx.fillText('•', 68, 120);
+    ctx.fillText(dateInfo.m, 68, 145);
+
+    ctx.fillStyle = '#faf5f0';
+    ctx.fillRect(125, 95, 350, 1520);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 120 + i * 365;
+      drawCoverImage(ctx, boothShots[i], 145, y, 310, 340, filterType);
+    }
+
+    ctx.save();
+    ctx.translate(485, 1665);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = '#f5ede6';
+    ctx.font = '700 48px "Caveat", cursive';
+    ctx.textAlign = 'center';
+    ctx.fillText('Lagsya & Alisya', 0, 0);
+    ctx.restore();
+
+  } else if (selectedTemplate === 'bw_minimal') {
+    ctx.fillStyle = '#261e1b';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(130, 80, 340, 1540);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 105 + i * 370;
+      drawCoverImage(ctx, boothShots[i], 148, y, 304, 345, 'bw', 2);
+    }
+
+    ctx.save();
+    ctx.translate(480, 1665);
+    ctx.rotate(-0.15);
+    ctx.fillStyle = '#f7efe8';
+    ctx.font = '700 44px "Caveat", cursive';
+    ctx.textAlign = 'center';
+    ctx.fillText(dateInfo.full, 0, 0);
+    ctx.restore();
+  }
+}
+
+function downloadBoothResult() {
+  const canvas = document.getElementById('boothCanvas');
+  const link = document.createElement('a');
+  link.download = `Photobox_Lagsya_Alisya_${Date.now()}.jpg`;
+  link.href = canvas.toDataURL('image/jpeg', 0.92);
+  link.click();
+}
+
+async function saveBoothToGallery() {
+  if (!boothShots.length) return alert('Ambil foto atau pilih foto dulu sebelum menyimpan ke galeri.');
+  const canvas = document.getElementById('boothCanvas');
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const uploader = document.getElementById('boothUploader').value;
+  const fileName = `Photobox_${Date.now()}.jpg`;
+
+  closePhotobox();
+  showToast('Menyimpan hasil Photobox langsung ke Google Drive...');
+
+  try {
+    galleryData = await callBackend('uploadPhotoToDrive', {
+      pin: activePin,
+      base64Data: dataUrl,
+      fileName: fileName,
+      mimeType: 'image/jpeg',
+      meta: { album: 'Photobox', uploadedBy: uploader }
+    });
+    renderGallery(true);
+    showToast('Hasil Photobox berhasil disimpan ke Google Drive & tampil di galeri!', true);
+  } catch (err) {
+    showToast('Gagal menyimpan: ' + err.message, true);
+  }
+}
+
+function handleImgError(imgEl, photoId) {
+  if (imgEl.dataset.retried === '1') return;
+  imgEl.dataset.retried = '1';
+  if (base64Cache[photoId]) { imgEl.src = base64Cache[photoId]; return; }
+  fallbackQueue.push({ imgEl, photoId });
+  processFallbackQueue();
+}
+
+async function processFallbackQueue() {
+  if (isProcessingFallback || !fallbackQueue.length) return;
+  isProcessingFallback = true;
+  const item = fallbackQueue.shift();
+
+  try {
+    const dataUrl = await callBackend('getPhotoFallbackBase64', { pin: activePin, fileId: item.photoId });
+    if (dataUrl) {
+      base64Cache[item.photoId] = dataUrl;
+      item.imgEl.src = dataUrl;
+    }
+  } catch (e) {}
+  isProcessingFallback = false;
+  processFallbackQueue();
+}
+
+function renderDots() {
+  const dots = document.querySelectorAll('#pinDots .dot');
+  dots.forEach((d, idx) => d.classList.toggle('filled', idx < enteredPin.length));
+}
+
+function pressDigit(num) {
+  if (enteredPin.length >= 6) return;
+  document.getElementById('pinError').textContent = '';
+  enteredPin += num;
+  renderDots();
+  if (enteredPin.length === 6) submitPin();
+}
+
+function backspacePin() {
+  enteredPin = enteredPin.slice(0, -1);
+  renderDots();
+}
+
+async function submitPin() {
+  if (enteredPin.length < 4) {
+    document.getElementById('pinError').textContent = 'Masukkan 6 digit PIN.';
+    return;
+  }
+  const pinToTry = enteredPin;
+  document.getElementById('pinError').style.color = '#9c745c';
+  document.getElementById('pinError').textContent = 'Membuka galeri...';
+
+  try {
+    const data = await callBackend('unlockGallery', { pin: pinToTry });
+    activePin = pinToTry;
+    sessionStorage.setItem('galeri_pin', activePin);
+    galleryData = data;
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('appContent').style.display = 'block';
+    renderGallery(true);
+  } catch (err) {
+    sessionStorage.removeItem('galeri_pin');
+    document.getElementById('lockScreen').style.display = 'flex';
+    document.getElementById('appContent').style.display = 'none';
+    document.getElementById('pinError').style.color = '#d6526e';
+    document.getElementById('pinError').textContent = err.message || 'PIN salah!';
+    enteredPin = '';
+    renderDots();
+  }
+}
+
+async function syncDriveNow() {
+  showToast('Menyinkronkan foto baru dari folder Drive...');
+  try {
+    galleryData = await callBackend('manualSyncDrive', { pin: activePin });
+    renderGallery(true);
+    showToast('Sinkronisasi selesai!', true);
+  } catch (err) {
+    showToast('Gagal sync: ' + err.message, true);
+  }
+}
+
+function lockNow() {
+  activePin = '';
+  enteredPin = '';
+  sessionStorage.removeItem('galeri_pin');
+  renderDots();
+  document.getElementById('pinError').textContent = '';
+  document.getElementById('appContent').style.display = 'none';
+  document.getElementById('lockScreen').style.display = 'flex';
+}
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('lockScreen').style.display === 'none') return;
+  if (/^[0-9]$/.test(e.key)) pressDigit(e.key);
+  if (e.key === 'Backspace') backspacePin();
+  if (e.key === 'Enter') submitPin();
+});
+
+window.addEventListener('load', () => {
+  const saved = sessionStorage.getItem('galeri_pin');
+  if (saved) {
+    enteredPin = saved;
+    renderDots();
+    submitPin();
+  }
+});
+
+async function handleChangePin() {
+  const oldP = document.getElementById('oldPinInput').value.trim();
+  const newP = document.getElementById('newPinInput').value.trim();
+  if (!oldP || !newP) return alert('Isi PIN lama dan PIN baru.');
+
+  showToast('Menyimpan PIN baru...');
+  try {
+    await callBackend('changeGalleryPin', { currentPin: oldP, newPin: newP });
+    activePin = newP;
+    sessionStorage.setItem('galeri_pin', newP);
+    document.getElementById('oldPinInput').value = '';
+    document.getElementById('newPinInput').value = '';
+    closeModal('pinModal');
+    showToast('PIN berhasil diperbarui!', true);
+  } catch (err) {
+    showToast('');
+    alert(err.message);
+  }
+}
+
+function showToast(msg, autoHide = false) {
+  const el = document.getElementById('statusToast');
+  if (!msg) { el.style.display = 'none'; return; }
+  el.textContent = msg;
+  el.style.display = 'block';
+  if (autoHide) setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+function setAlbum(album, el) {
+  activeAlbum = album;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderGallery(true);
+}
+
+function loadMorePhotos() {
+  visibleLimit += 12;
+  renderGallery(false);
+}
+
+function renderGallery(resetLimit = false) {
+  if (resetLimit) visibleLimit = 12;
+
+  document.getElementById('titleDisplay').textContent = galleryData.galleryTitle;
+  document.getElementById('subtitleDisplay').textContent = galleryData.subtitle;
+
+  filteredPhotos = galleryData.photos.filter(p => activeAlbum === 'Semua' || p.album === activeAlbum);
+  document.getElementById('photoCount').textContent = `${filteredPhotos.length} momen`;
+
+  const grid = document.getElementById('galleryGrid');
+  const loadMoreWrap = document.getElementById('loadMoreWrap');
+
+  if (!filteredPhotos.length) {
+    grid.innerHTML = '<p style="color:#988073; text-align:center;">Belum ada foto di album ini.</p>';
+    loadMoreWrap.style.display = 'none';
+    return;
+  }
+
+  const slice = filteredPhotos.slice(0, visibleLimit);
+  loadMoreWrap.style.display = filteredPhotos.length > visibleLimit ? 'block' : 'none';
+
+  grid.innerHTML = slice.map((p, idx) => {
+    const imgSrc = base64Cache[p.id] || p.url;
+    return `
+      <div class="polaroid-card ${p.pinned ? 'is-pinned' : ''}">
+        <div class="card-actions">
+          <button class="mini-btn" onclick="togglePin('${p.id}')">${p.pinned ? '📌 Lepas' : '📌 Pin'}</button>
+          <button class="mini-btn del" onclick="deletePhoto('${p.id}')">Hapus</button>
+        </div>
+        <div class="photo-frame">
+          <img src="${imgSrc}" referrerpolicy="no-referrer" loading="lazy" onerror="handleImgError(this, '${p.id}')" onclick="openLightbox(${idx})">
+        </div>
+        <div class="polaroid-footer">
+          <div class="handwritten-date">${p.caption}</div>
+          <div class="card-tags">
+            ${p.pinned ? '<span class="pin-pill">♥ Favorit</span>' : ''}
+            <span class="album-pill" title="Klik untuk ganti album" onclick="cycleAlbum('${p.id}', '${p.album || 'Random'}')">${p.album || 'Random'}</span>
+            <span>• ${p.uploadedBy || 'Lagsya'}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function cycleAlbum(photoId, currentAlbum) {
+  const order = ['Nongkrong & Makan', 'Jalan-jalan', 'Photobox', 'Random'];
+  const next = order[(order.indexOf(currentAlbum) + 1) % order.length];
+  showToast(`Memindahkan ke album "${next}"...`);
+  try {
+    galleryData = await callBackend('changePhotoAlbum', { pin: activePin, photoId, newAlbum: next });
+    renderGallery(false);
+    showToast(`Dipindahkan ke ${next}`, true);
+  } catch (err) {
+    showToast('Gagal memindahkan: ' + err.message, true);
+  }
+}
+
+async function togglePin(photoId) {
+  showToast('Memperbarui posisi foto...');
+  try {
+    galleryData = await callBackend('togglePinPhoto', { pin: activePin, photoId });
+    renderGallery(false);
+    showToast('');
+  } catch (err) {
+    showToast('Gagal pin: ' + err.message, true);
+  }
+}
+
+function compressImage(file, maxWidth = 1400, quality = 0.82) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleBatchUpload() {
+  const files = document.getElementById('photoInput').files;
+  if (!files.length) return alert('Pilih minimal 1 foto dulu.');
+
+  const meta = {
+    album: document.getElementById('albumInput').value,
+    uploadedBy: document.getElementById('uploaderInput').value
+  };
+
+  closeModal('uploadModal');
+  try {
+    for (let i = 0; i < files.length; i++) {
+      showToast(`Mengunggah foto ${i + 1} dari ${files.length}...`);
+      const b64 = await compressImage(files[i]);
+      const name = `Galeri_${Date.now()}_${i + 1}.jpg`;
+      galleryData = await callBackend('uploadPhotoToDrive', {
+        pin: activePin,
+        base64Data: b64,
+        fileName: name,
+        mimeType: 'image/jpeg',
+        meta
+      });
+      renderGallery(false);
+    }
+    document.getElementById('photoInput').value = '';
+    showToast('Semua foto berhasil ditambahkan!', true);
+  } catch (err) {
+    showToast('Gagal upload: ' + err.message, true);
+  }
+}
+
+async function deletePhoto(id) {
+  if (!confirm('Hapus foto ini dari galeri dan Google Drive?')) return;
+  showToast('Menghapus foto...');
+  try {
+    galleryData = await callBackend('deletePhotoFromDrive', { pin: activePin, photoId: id });
+    renderGallery(false);
+    showToast('Foto dihapus.', true);
+  } catch (err) {
+    showToast('Gagal menghapus: ' + err.message, true);
+  }
+}
+
+function openEditModal() {
+  document.getElementById('editTitle').value = galleryData.galleryTitle;
+  document.getElementById('editSubtitle').value = galleryData.subtitle;
+  openModal('editModal');
+}
+
+async function saveHeader() {
+  const t = document.getElementById('editTitle').value.trim() || 'Galeri Berdua';
+  const s = document.getElementById('editSubtitle').value.trim();
+  closeModal('editModal');
+  showToast('Menyimpan...');
+  try {
+    galleryData = await callBackend('updateHeader', { pin: activePin, title: t, subtitle: s });
+    renderGallery(false);
+    showToast('');
+  } catch (err) {
+    showToast('Gagal menyimpan: ' + err.message, true);
+  }
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function openLightbox(idx) {
+  if (!filteredPhotos.length) return;
+  currentIdx = idx;
+  updateLightbox();
+  openModal('lightbox');
+}
+
+function updateLightbox() {
+  const p = filteredPhotos[currentIdx];
+  const lbImg = document.getElementById('lbImg');
+  lbImg.dataset.retried = '';
+  lbImg.onerror = () => handleImgError(lbImg, p.id);
+  lbImg.src = base64Cache[p.id] || p.fullUrl || p.url;
+  document.getElementById('lbCaption').textContent = p.caption;
+  document.getElementById('lbMeta').textContent = `${p.album} • Diunggah oleh ${p.uploadedBy}`;
+}
+
+function nextSlide() {
+  currentIdx = (currentIdx + 1) % filteredPhotos.length;
+  updateLightbox();
+}
+
+function prevSlide() {
+  currentIdx = (currentIdx - 1 + filteredPhotos.length) % filteredPhotos.length;
+  updateLightbox();
+}
+
+function startSlideshow() {
+  if (!filteredPhotos.length) return alert('Belum ada foto untuk slideshow.');
+  openLightbox(0);
+  slideTimer = setInterval(nextSlide, 3500);
+}
+
+function stopSlideshow() {
+  clearInterval(slideTimer);
+  slideTimer = null;
+  closeModal('lightbox');
+}
