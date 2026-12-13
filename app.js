@@ -1,4 +1,4 @@
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzhUlI94Eol7kNXd8ge3_yLE1BI7PfauT6kAWvCWkvdNVOw7zedIdT8tnG4UByiX5cm/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwC2oprq1mzOUvTENjjDzQjacrB4aELHQPaqTLJ0qzSvAfKCZbu_P3s6DcREyZQEzAT/exec';
 
 let enteredPin = '';
 let activePin = '';
@@ -54,13 +54,25 @@ async function openPhotobox() {
 
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Browser tidak mendukung kamera');
+      throw new Error('Browser tidak mendukung getUserMedia');
     }
-    boothStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
-      audio: false
-    });
+    try {
+      boothStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 3840 },
+          height: { ideal: 2160 }
+        },
+        audio: false
+      });
+    } catch (e) {
+      boothStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+    }
     videoEl.srcObject = boothStream;
+    await videoEl.play();
     videoEl.style.display = 'block';
     hintEl.style.display = 'none';
     btnAuto.style.display = 'inline-block';
@@ -115,6 +127,8 @@ function grabFrameFromVideo() {
   tmp.width = video.videoWidth;
   tmp.height = video.videoHeight;
   const tctx = tmp.getContext('2d');
+  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingQuality = 'high';
   tctx.translate(tmp.width, 0);
   tctx.scale(-1, 1);
   tctx.drawImage(video, 0, 0, tmp.width, tmp.height);
@@ -124,7 +138,7 @@ function grabFrameFromVideo() {
   setTimeout(() => { flash.style.opacity = '0'; }, 180);
 
   const img = new Image();
-  img.src = tmp.toDataURL('image/jpeg', 0.92);
+  img.src = tmp.toDataURL('image/jpeg', 0.98);
   return img;
 }
 
@@ -217,8 +231,11 @@ function loadPhotosFromDevice(input) {
   input.value = '';
 }
 
-function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 6) {
+function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
   ctx.beginPath();
   if (ctx.roundRect) {
     ctx.roundRect(x, y, w, h, radius);
@@ -230,9 +247,9 @@ function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 6) {
   if (filterType === 'bw') {
     ctx.filter = 'grayscale(100%) contrast(1.08)';
   } else if (filterType === 'soft') {
-    ctx.filter = 'brightness(1.06) contrast(0.96) saturate(1.08) sepia(0.08)';
+    ctx.filter = 'brightness(1.05) contrast(0.98) saturate(1.08) sepia(0.06)';
   } else {
-    ctx.filter = 'sepia(0.06) saturate(1.04)';
+    ctx.filter = 'sepia(0.05) saturate(1.04) contrast(1.02)';
   }
 
   if (img) {
@@ -251,9 +268,9 @@ function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 6) {
     ctx.fillStyle = '#f3e6de';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#b09383';
-    ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '600 40px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Slot Foto', x + w / 2, y + h / 2 + 8);
+    ctx.fillText('Slot Foto', x + w / 2, y + h / 2 + 14);
   }
   ctx.restore();
 }
@@ -278,12 +295,17 @@ function drawFlower(ctx, cx, cy, size) {
 function renderBoothCanvas() {
   const canvas = document.getElementById('boothCanvas');
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
   const filterType = document.getElementById('boothFilter').value;
   const dateInfo = getIndoDateShort();
 
   if (selectedTemplate === 'cream_scrapbook') {
-    canvas.width = 1080;
-    canvas.height = 1350;
+    canvas.width = 2700;
+    canvas.height = 3375;
+    ctx.save();
+    ctx.scale(2.5, 2.5);
 
     ctx.fillStyle = '#f7efe6';
     ctx.fillRect(0, 0, 1080, 1350);
@@ -308,7 +330,7 @@ function renderBoothCanvas() {
       [125, 600], [555, 600]
     ];
     positions.forEach((pos, idx) => {
-      drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType);
+      drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType, 8);
     });
 
     ctx.fillStyle = '#6e473b';
@@ -322,12 +344,15 @@ function renderBoothCanvas() {
 
     drawFlower(ctx, 135, 1180, 34);
     drawFlower(ctx, 945, 1180, 34);
+    ctx.restore();
     return;
   }
 
   if (selectedTemplate === 'pink_film') {
-    canvas.width = 900;
-    canvas.height = 1350;
+    canvas.width = 2250;
+    canvas.height = 3375;
+    ctx.save();
+    ctx.scale(2.5, 2.5);
 
     ctx.fillStyle = '#df6589';
     ctx.fillRect(0, 0, 900, 1350);
@@ -363,11 +388,14 @@ function renderBoothCanvas() {
       drawCoverImage(ctx, boothShots[i], 48, y, 324, 410, filterType, 4);
     }
     ctx.restore();
+    ctx.restore();
     return;
   }
 
-  canvas.width = 600;
-  canvas.height = 1760;
+  canvas.width = 2160;
+  canvas.height = 6336;
+  ctx.save();
+  ctx.scale(3.6, 3.6);
 
   if (selectedTemplate === 'floral_pink') {
     ctx.fillStyle = '#f8dce0';
@@ -382,7 +410,7 @@ function renderBoothCanvas() {
       const y = 120 + i * 380;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(46, y - 6, 508, 356);
-      drawCoverImage(ctx, boothShots[i], 52, y, 496, 344, filterType);
+      drawCoverImage(ctx, boothShots[i], 52, y, 496, 344, filterType, 6);
     }
 
     ctx.fillStyle = '#4e362c';
@@ -413,7 +441,7 @@ function renderBoothCanvas() {
 
     for (let i = 0; i < 4; i++) {
       const y = 135 + i * 365;
-      drawCoverImage(ctx, boothShots[i], 82, y, 436, 340, filterType);
+      drawCoverImage(ctx, boothShots[i], 82, y, 436, 340, filterType, 6);
     }
 
     ctx.save();
@@ -457,7 +485,7 @@ function renderBoothCanvas() {
 
     for (let i = 0; i < 4; i++) {
       const y = 120 + i * 365;
-      drawCoverImage(ctx, boothShots[i], 145, y, 310, 340, filterType);
+      drawCoverImage(ctx, boothShots[i], 145, y, 310, 340, filterType, 6);
     }
 
     ctx.save();
@@ -490,25 +518,27 @@ function renderBoothCanvas() {
     ctx.fillText(dateInfo.full, 0, 0);
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 function downloadBoothResult() {
   const canvas = document.getElementById('boothCanvas');
   const link = document.createElement('a');
-  link.download = `Photobox_Lagsya_Alisya_${Date.now()}.jpg`;
-  link.href = canvas.toDataURL('image/jpeg', 0.92);
+  link.download = `Photobox_4K_Lagsya_Alisya_${Date.now()}.jpg`;
+  link.href = canvas.toDataURL('image/jpeg', 0.98);
   link.click();
 }
 
 async function saveBoothToGallery() {
   if (!boothShots.length) return alert('Ambil foto atau pilih foto dulu sebelum menyimpan ke galeri.');
   const canvas = document.getElementById('boothCanvas');
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
   const uploader = document.getElementById('boothUploader').value;
-  const fileName = `Photobox_${Date.now()}.jpg`;
+  const fileName = `Photobox_4K_${Date.now()}.jpg`;
 
   closePhotobox();
-  showToast('Menyimpan hasil Photobox langsung ke Google Drive...');
+  showToast('Menyimpan hasil Photobox 4K ke Google Drive...');
 
   try {
     galleryData = await callBackend('uploadPhotoToDrive', {
@@ -519,7 +549,7 @@ async function saveBoothToGallery() {
       meta: { album: 'Photobox', uploadedBy: uploader }
     });
     renderGallery(true);
-    showToast('Hasil Photobox berhasil disimpan ke Google Drive & tampil di galeri!', true);
+    showToast('Hasil Photobox 4K berhasil disimpan ke Google Drive!', true);
   } catch (err) {
     showToast('Gagal menyimpan: ' + err.message, true);
   }
@@ -741,7 +771,7 @@ async function togglePin(photoId) {
   }
 }
 
-function compressImage(file, maxWidth = 1400, quality = 0.82) {
+function compressImage(file, maxWidth = 3840, quality = 0.88) {
   return new Promise(resolve => {
     const reader = new FileReader();
     reader.onload = e => {
@@ -755,7 +785,10 @@ function compressImage(file, maxWidth = 1400, quality = 0.82) {
         }
         canvas.width = w;
         canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.src = e.target.result;
@@ -776,9 +809,9 @@ async function handleBatchUpload() {
   closeModal('uploadModal');
   try {
     for (let i = 0; i < files.length; i++) {
-      showToast(`Mengunggah foto ${i + 1} dari ${files.length}...`);
+      showToast(`Mengunggah foto 4K ${i + 1} dari ${files.length}...`);
       const b64 = await compressImage(files[i]);
-      const name = `Galeri_${Date.now()}_${i + 1}.jpg`;
+      const name = `Galeri_4K_${Date.now()}_${i + 1}.jpg`;
       galleryData = await callBackend('uploadPhotoToDrive', {
         pin: activePin,
         base64Data: b64,
@@ -789,7 +822,7 @@ async function handleBatchUpload() {
       renderGallery(false);
     }
     document.getElementById('photoInput').value = '';
-    showToast('Semua foto berhasil ditambahkan!', true);
+    showToast('Semua foto 4K berhasil ditambahkan!', true);
   } catch (err) {
     showToast('Gagal upload: ' + err.message, true);
   }
