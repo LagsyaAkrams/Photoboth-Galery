@@ -16,6 +16,7 @@ let boothStream = null;
 let boothShots = [];
 let selectedTemplate = 'floral_pink';
 let isCapturing = false;
+let generatedGifDataUrl = '';
 
 async function callBackend(action, payload = {}) {
   const response = await fetch(APPS_SCRIPT_URL, {
@@ -42,8 +43,15 @@ function getMaxShotsForTemplate(tpl) {
   return tpl === 'pink_film' ? 3 : 4;
 }
 
+function showStripPreview() {
+  document.getElementById('boothCanvas').style.display = 'inline-block';
+  document.getElementById('gifPreviewImg').style.display = 'none';
+  document.getElementById('btnBackToStrip').style.display = 'none';
+}
+
 async function openPhotobox() {
   openModal('photoboxModal');
+  showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
 
@@ -97,12 +105,16 @@ function selectTemplate(tpl, el) {
   selectedTemplate = tpl;
   document.querySelectorAll('.tpl-opt').forEach(x => x.classList.remove('active'));
   el.classList.add('active');
+  showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
 }
 
 function resetBoothShots() {
   boothShots = [];
+  generatedGifDataUrl = '';
+  document.getElementById('btnSaveGifDrive').style.display = 'none';
+  showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
 }
@@ -149,6 +161,7 @@ function captureSingleNow() {
   if (!img) return alert('Kamera belum siap. Gunakan tombol "Kamera HP" atau "Pilih Galeri".');
   img.onload = () => {
     boothShots.push(img);
+    showStripPreview();
     updateMiniSlots();
     renderBoothCanvas();
   };
@@ -164,6 +177,7 @@ async function startAutoCapture() {
   const maxSlots = getMaxShotsForTemplate(selectedTemplate);
   isCapturing = true;
   boothShots = [];
+  showStripPreview();
   updateMiniSlots();
   const cdEl = document.getElementById('countdownOverlay');
 
@@ -197,6 +211,7 @@ function addSingleCameraShot(input) {
     const img = new Image();
     img.onload = () => {
       boothShots.push(img);
+      showStripPreview();
       updateMiniSlots();
       renderBoothCanvas();
     };
@@ -207,8 +222,8 @@ function addSingleCameraShot(input) {
 }
 
 function loadPhotosFromDevice(input) {
-  const maxSlots = getMaxShotsForTemplate(selectedTemplate);
-  const files = Array.from(input.files || []).slice(0, maxSlots);
+  // Bisa pilih banyak foto untuk GIF atau strip
+  const files = Array.from(input.files || []).slice(0, 12);
   if (!files.length) return;
   boothShots = [];
   let loaded = 0;
@@ -220,6 +235,7 @@ function loadPhotosFromDevice(input) {
         boothShots[idx] = img;
         loaded++;
         if (loaded === files.length) {
+          showStripPreview();
           updateMiniSlots();
           renderBoothCanvas();
         }
@@ -229,6 +245,32 @@ function loadPhotosFromDevice(input) {
     reader.readAsDataURL(f);
   });
   input.value = '';
+}
+
+// 10 EFEK / FILTER WARNA
+function getCanvasFilterCss(filterType) {
+  switch (filterType) {
+    case 'bw':
+      return 'grayscale(100%) contrast(1.08)';
+    case 'noir':
+      return 'grayscale(100%) contrast(1.38) brightness(0.95)';
+    case 'soft':
+      return 'brightness(1.07) contrast(0.95) saturate(1.08) sepia(0.06)';
+    case 'rosy':
+      return 'brightness(1.05) saturate(1.22) sepia(0.14) hue-rotate(-10deg)';
+    case 'kodak':
+      return 'contrast(1.12) saturate(1.25) sepia(0.22) brightness(1.02)';
+    case 'fuji':
+      return 'contrast(1.06) saturate(1.12) hue-rotate(8deg) brightness(1.03)';
+    case 'golden':
+      return 'brightness(1.06) contrast(1.08) saturate(1.32) sepia(0.26)';
+    case 'pastel':
+      return 'brightness(1.10) contrast(0.88) saturate(1.15) hue-rotate(-5deg)';
+    case 'sepia':
+      return 'sepia(0.78) contrast(1.05) brightness(0.98)';
+    default:
+      return 'sepia(0.05) saturate(1.04) contrast(1.02)';
+  }
 }
 
 function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
@@ -244,13 +286,7 @@ function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
   }
   ctx.clip();
 
-  if (filterType === 'bw') {
-    ctx.filter = 'grayscale(100%) contrast(1.08)';
-  } else if (filterType === 'soft') {
-    ctx.filter = 'brightness(1.05) contrast(0.98) saturate(1.08) sepia(0.06)';
-  } else {
-    ctx.filter = 'sepia(0.05) saturate(1.04) contrast(1.02)';
-  }
+  ctx.filter = getCanvasFilterCss(filterType);
 
   if (img) {
     const ir = img.width / img.height;
@@ -275,23 +311,42 @@ function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
   ctx.restore();
 }
 
-function drawFlower(ctx, cx, cy, size) {
+function drawFlower(ctx, cx, cy, size, petalColor = '#fffdf9', centerColor = '#e5a96d') {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.fillStyle = '#fffdf9';
+  ctx.fillStyle = petalColor;
   for (let i = 0; i < 6; i++) {
     ctx.rotate(Math.PI / 3);
     ctx.beginPath();
     ctx.ellipse(0, -size * 0.55, size * 0.28, size * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#e5a96d';
+  ctx.fillStyle = centerColor;
   ctx.beginPath();
   ctx.arc(0, 0, size * 0.24, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
+function drawCherry(ctx, cx, cy, size) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = '#4e7c44';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.35, size * 0.3);
+  ctx.quadraticCurveTo(-size * 0.1, -size * 0.4, size * 0.1, -size * 0.5);
+  ctx.moveTo(size * 0.35, size * 0.35);
+  ctx.quadraticCurveTo(size * 0.2, -size * 0.3, size * 0.1, -size * 0.5);
+  ctx.stroke();
+
+  ctx.fillStyle = '#d62848';
+  ctx.beginPath(); ctx.arc(-size * 0.38, size * 0.35, size * 0.28, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(size * 0.35, size * 0.4, size * 0.28, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// RENDER 12 TEMPLATE RESOLUSI 4K
 function renderBoothCanvas() {
   const canvas = document.getElementById('boothCanvas');
   const ctx = canvas.getContext('2d');
@@ -301,53 +356,79 @@ function renderBoothCanvas() {
   const filterType = document.getElementById('boothFilter').value;
   const dateInfo = getIndoDateShort();
 
-  if (selectedTemplate === 'cream_scrapbook') {
+  // --- TEMPLATE 2x2 GRID ---
+  if (selectedTemplate === 'cream_scrapbook' || selectedTemplate === 'sage_botanical') {
     canvas.width = 2700;
     canvas.height = 3375;
     ctx.save();
     ctx.scale(2.5, 2.5);
 
-    ctx.fillStyle = '#f7efe6';
-    ctx.fillRect(0, 0, 1080, 1350);
+    if (selectedTemplate === 'cream_scrapbook') {
+      ctx.fillStyle = '#f7efe6';
+      ctx.fillRect(0, 0, 1080, 1350);
 
-    ctx.fillStyle = 'rgba(180, 150, 130, 0.16)';
-    for (let gx = 30; gx < 1080; gx += 36) {
-      for (let gy = 30; gy < 1350; gy += 36) {
-        ctx.beginPath(); ctx.arc(gx, gy, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(180, 150, 130, 0.16)';
+      for (let gx = 30; gx < 1080; gx += 36) {
+        for (let gy = 30; gy < 1350; gy += 36) {
+          ctx.beginPath(); ctx.arc(gx, gy, 2, 0, Math.PI * 2); ctx.fill();
+        }
       }
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(92, 67, 53, 0.16)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 10;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(85, 85, 910, 1180);
+      ctx.restore();
+
+      const positions = [[125, 130], [555, 130], [125, 600], [555, 600]];
+      positions.forEach((pos, idx) => drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType, 8));
+
+      ctx.fillStyle = '#6e473b';
+      ctx.font = '700 42px "Playfair Display", serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('WITH LOVE', 540, 1135);
+
+      ctx.fillStyle = '#b86b7a';
+      ctx.font = '600 32px "Caveat", cursive';
+      ctx.fillText(`Lagsya & Alisya  •  ${dateInfo.full}`, 540, 1195);
+
+      drawFlower(ctx, 135, 1180, 34);
+      drawFlower(ctx, 945, 1180, 34);
+    } else {
+      // Sage Botanical (2x2)
+      ctx.fillStyle = '#e5ede3';
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      ctx.strokeStyle = '#738c6e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(45, 45, 990, 1260);
+
+      ctx.fillStyle = '#fcfdf9';
+      ctx.fillRect(80, 80, 920, 1190);
+
+      const positions = [[120, 125], [560, 125], [120, 595], [560, 595]];
+      positions.forEach((pos, idx) => drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType, 6));
+
+      ctx.fillStyle = '#3d5239';
+      ctx.font = 'italic 700 44px "Playfair Display", serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Botanical Memories', 540, 1135);
+
+      ctx.fillStyle = '#698264';
+      ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`Lagsya & Alisya • ${dateInfo.full}`, 540, 1195);
+
+      drawFlower(ctx, 145, 1165, 30, '#d9e6d5', '#5d7a57');
+      drawFlower(ctx, 935, 1165, 30, '#d9e6d5', '#5d7a57');
     }
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(92, 67, 53, 0.16)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 10;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(85, 85, 910, 1180);
-    ctx.restore();
-
-    const positions = [
-      [125, 130], [555, 130],
-      [125, 600], [555, 600]
-    ];
-    positions.forEach((pos, idx) => {
-      drawCoverImage(ctx, boothShots[idx], pos[0], pos[1], 400, 440, filterType, 8);
-    });
-
-    ctx.fillStyle = '#6e473b';
-    ctx.font = '700 42px "Playfair Display", serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('WITH LOVE', 540, 1135);
-
-    ctx.fillStyle = '#b86b7a';
-    ctx.font = '600 32px "Caveat", cursive';
-    ctx.fillText(`Lagsya & Alisya  •  ${dateInfo.full}`, 540, 1195);
-
-    drawFlower(ctx, 135, 1180, 34);
-    drawFlower(ctx, 945, 1180, 34);
     ctx.restore();
     return;
   }
 
+  // --- TEMPLATE 1x3 RETRO FILM ---
   if (selectedTemplate === 'pink_film') {
     canvas.width = 2250;
     canvas.height = 3375;
@@ -392,6 +473,7 @@ function renderBoothCanvas() {
     return;
   }
 
+  // --- TEMPLATE 1x4 STRIP 4K ---
   canvas.width = 2160;
   canvas.height = 6336;
   ctx.save();
@@ -517,12 +599,263 @@ function renderBoothCanvas() {
     ctx.textAlign = 'center';
     ctx.fillText(dateInfo.full, 0, 0);
     ctx.restore();
+
+  } else if (selectedTemplate === 'vintage_news') {
+    // 7. VINTAGE NEWSPAPER
+    ctx.fillStyle = '#ede5d5';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.strokeStyle = '#3a3228';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, 552, 1712);
+
+    ctx.fillStyle = '#2b241d';
+    ctx.font = '700 46px "Playfair Display", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE DAILY LOVE', 300, 82);
+
+    ctx.fillRect(42, 96, 516, 3);
+    ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`EDITION: LAGSYA & ALISYA   •   ${dateInfo.full}`, 300, 120);
+    ctx.fillRect(42, 130, 516, 2);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 152 + i * 375;
+      drawCoverImage(ctx, boothShots[i], 52, y, 496, 348, filterType, 2);
+    }
+
+    ctx.fillStyle = '#2b241d';
+    ctx.font = 'italic 700 28px "Playfair Display", serif';
+    ctx.fillText('“Captured Moments That Last Forever”', 300, 1695);
+
+  } else if (selectedTemplate === 'sky_gingham') {
+    // 8. SKY BLUE GINGHAM
+    ctx.fillStyle = '#eef6fc';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.fillStyle = 'rgba(147, 197, 235, 0.28)';
+    for (let gx = 0; gx < 600; gx += 40) ctx.fillRect(gx, 0, 20, 1760);
+    for (let gy = 0; gy < 1760; gy += 40) ctx.fillRect(0, gy, 600, 20);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(44, 70, 512, 1590);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 95 + i * 368;
+      drawCoverImage(ctx, boothShots[i], 64, y, 472, 344, filterType, 10);
+    }
+
+    ctx.fillStyle = '#3d749e';
+    ctx.font = '700 38px "Caveat", cursive';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Lagsya & Alisya ☁️ ${dateInfo.full}`, 300, 1622);
+
+  } else if (selectedTemplate === 'coquette_cherry') {
+    // 9. COQUETTE CHERRY RIBBON
+    ctx.fillStyle = '#fff3f6';
+    ctx.fillRect(0, 0, 600, 1760);
+
+    ctx.strokeStyle = '#e87a96';
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 28, 544, 1704);
+    ctx.setLineDash([]);
+
+    drawCherry(ctx, 85, 70, 32);
+    drawCherry(ctx, 515, 70, 32);
+
+    ctx.fillStyle = '#c43b5b';
+    ctx.font = 'italic 700 36px "Playfair Display", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sweet Like Cherry', 300, 82);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 115 + i * 372;
+      drawCoverImage(ctx, boothShots[i], 58, y, 484, 346, filterType, 16);
+    }
+
+    drawCherry(ctx, 85, 1665, 32);
+    drawCherry(ctx, 515, 1665, 32);
+    ctx.fillStyle = '#c43b5b';
+    ctx.font = '700 34px "Caveat", cursive';
+    ctx.fillText(`xoxo Lagsya & Alisya • ${dateInfo.full}`, 300, 1675);
+
+  } else if (selectedTemplate === 'y2k_pixel') {
+    // 10. Y2K PIXEL CYBER
+    const grad = ctx.createLinearGradient(0, 0, 600, 1760);
+    grad.addColorStop(0, '#c8b6ff');
+    grad.addColorStop(0.5, '#ffd6ff');
+    grad.addColorStop(1, '#bbd0ff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 600, 1760);
+
+    // Retro window bar
+    ctx.fillStyle = '#3c2a6e';
+    ctx.fillRect(42, 42, 516, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('★ PHOTOBOOTH_2000.EXE', 60, 71);
+    ctx.textAlign = 'right';
+    ctx.fillText('[ - ] [ □ ] [ X ]', 540, 71);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(42, 86, 516, 1610);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 110 + i * 370;
+      drawCoverImage(ctx, boothShots[i], 62, y, 476, 344, filterType, 0);
+    }
+
+    ctx.fillStyle = '#3c2a6e';
+    ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`✦ LAGSYA ♥ ALISYA • ${dateInfo.full} ✦`, 300, 1652);
+
+  } else if (selectedTemplate === 'golden_sunset') {
+    // 11. GOLDEN SUNSET GRADIENT
+    const grad = ctx.createLinearGradient(0, 0, 0, 1760);
+    grad.addColorStop(0, '#ff9a76');
+    grad.addColorStop(0.5, '#ffcad4');
+    grad.addColorStop(1, '#f4a261');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 600, 1760);
+
+    for (let i = 0; i < 4; i++) {
+      const y = 85 + i * 380;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(48, y - 6, 504, 356);
+      drawCoverImage(ctx, boothShots[i], 54, y, 492, 344, filterType, 6);
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic 700 38px "Playfair Display", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Golden Hour With You', 300, 1662);
+    ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`Lagsya & Alisya • ${dateInfo.full}`, 300, 1702);
   }
 
   ctx.restore();
 }
 
+// ==========================================
+// GENERATOR GIF ANIMASI DARI SEMUA FOTO
+// ==========================================
+async function generateBoothGif() {
+  const validShots = boothShots.filter(Boolean);
+  if (validShots.length < 2) {
+    return alert('Minimal harus ada 2 foto dulu (jepret kamera atau pilih dari galeri) untuk membuat GIF animasi!');
+  }
+  if (typeof gifshot === 'undefined') {
+    return alert('Library pembuat GIF sedang dimuat, coba klik lagi dalam beberapa detik.');
+  }
+
+  const btnGif = document.getElementById('btnMakeGif');
+  const origText = btnGif.textContent;
+  btnGif.textContent = '⏳ Merangkai GIF...';
+  btnGif.disabled = true;
+
+  const filterType = document.getElementById('boothFilter').value;
+  const dateInfo = getIndoDateShort();
+
+  // Render setiap foto menjadi frame berbingkai dengan filter yang dipilih
+  const frameUrls = validShots.map((img, idx) => {
+    const fc = document.createElement('canvas');
+    fc.width = 640;
+    fc.height = 800;
+    const fctx = fc.getContext('2d');
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
+
+    // Bingkai Polaroid Aesthetic
+    fctx.fillStyle = '#fff9f6';
+    fctx.fillRect(0, 0, 640, 800);
+
+    fctx.strokeStyle = '#ead7cb';
+    fctx.lineWidth = 4;
+    fctx.strokeRect(14, 14, 612, 772);
+
+    drawCoverImage(fctx, img, 34, 36, 572, 620, filterType, 12);
+
+    fctx.fillStyle = '#573e30';
+    fctx.font = '700 36px "Caveat", cursive';
+    fctx.textAlign = 'center';
+    fctx.fillText(`Lagsya & Alisya ♥  (${idx + 1}/${validShots.length})`, 320, 712);
+
+    fctx.fillStyle = '#988073';
+    fctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+    fctx.fillText(dateInfo.full, 320, 748);
+
+    return fc.toDataURL('image/jpeg', 0.92);
+  });
+
+  // Buat efek boomerang halus (maju lalu mundur jika foto >= 3)
+  const sequence = frameUrls.length >= 3
+    ? [...frameUrls, ...frameUrls.slice(1, -1).reverse()]
+    : frameUrls;
+
+  gifshot.createGIF({
+    images: sequence,
+    gifWidth: 640,
+    gifHeight: 800,
+    interval: 0.45,
+    numFrames: sequence.length,
+    frameDuration: 1,
+    sampleInterval: 10
+  }, function (obj) {
+    btnGif.textContent = origText;
+    btnGif.disabled = false;
+
+    if (!obj.error) {
+      generatedGifDataUrl = obj.image;
+      const gifImg = document.getElementById('gifPreviewImg');
+      gifImg.src = generatedGifDataUrl;
+      gifImg.style.display = 'block';
+      document.getElementById('boothCanvas').style.display = 'none';
+      document.getElementById('btnSaveGifDrive').style.display = 'inline-block';
+      document.getElementById('btnBackToStrip').style.display = 'inline-block';
+      showToast('GIF berhasil dibuat! Klik "Simpan GIF ke Drive" atau Download.', true);
+    } else {
+      alert('Gagal membuat GIF: ' + obj.errorMsg);
+    }
+  });
+}
+
+async function saveGifToGallery() {
+  if (!generatedGifDataUrl) return alert('Buat GIF dulu sebelum menyimpan.');
+  const uploader = document.getElementById('boothUploader').value;
+  const fileName = `Photobox_GIF_${Date.now()}.gif`;
+
+  closePhotobox();
+  showToast('Menyimpan GIF animasi ke Google Drive...');
+
+  try {
+    galleryData = await callBackend('uploadPhotoToDrive', {
+      pin: activePin,
+      base64Data: generatedGifDataUrl,
+      fileName: fileName,
+      mimeType: 'image/gif',
+      meta: { album: 'Photobox', uploadedBy: uploader }
+    });
+    renderGallery(true);
+    showToast('GIF animasi berhasil disimpan ke Google Drive!', true);
+  } catch (err) {
+    showToast('Gagal menyimpan GIF: ' + err.message, true);
+  }
+}
+
 function downloadBoothResult() {
+  // Jika sedang melihat preview GIF, download file .gif; jika tidak, download foto strip 4K
+  const gifEl = document.getElementById('gifPreviewImg');
+  if (gifEl.style.display !== 'none' && generatedGifDataUrl) {
+    const link = document.createElement('a');
+    link.download = `Photobox_GIF_Lagsya_Alisya_${Date.now()}.gif`;
+    link.href = generatedGifDataUrl;
+    link.click();
+    return;
+  }
+
   const canvas = document.getElementById('boothCanvas');
   const link = document.createElement('a');
   link.download = `Photobox_4K_Lagsya_Alisya_${Date.now()}.jpg`;
