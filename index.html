@@ -8,8 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <!-- Library ringan untuk membuat file .GIF langsung di browser -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.4.5/gifshot.min.js"></script>
 </head>
 <body>
 
@@ -88,7 +86,7 @@
   <div class="modal" id="photoboxModal">
     <div class="modal-box wide">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0;">📸 Photobox & GIF Studio</h3>
+        <h3 style="margin:0;">📸 Photobox & GIF Studio (4K)</h3>
         <button class="secondary" onclick="closePhotobox()">✕ Tutup</button>
       </div>
 
@@ -129,19 +127,23 @@
             <div class="slot-thumb">Pose 1</div>
             <div class="slot-thumb">Pose 2</div>
             <div class="slot-thumb">Pose 3</div>
-            <div class="slot-thumb">Pose 4</div>
           </div>
 
           <div style="margin-top:14px;">
-            <label>Pilih Template Bingkai (12 Pilihan)</label>
-            <div class="template-pills" style="max-height:175px; overflow-y:auto; padding-right:4px;">
-              <div class="tpl-opt active" onclick="selectTemplate('floral_pink', this)">🌸 Beige & Pink Floral (1×4)</div>
+            <label>Pilih Template Bingkai (17 Pilihan)</label>
+            <div class="template-pills" style="max-height:190px; overflow-y:auto; padding-right:4px;">
+              <div class="tpl-opt active" onclick="selectTemplate('koran_dua_hati', this)">📰 Koran Kisah Dua Hati (3 Foto)</div>
+              <div class="tpl-opt" onclick="selectTemplate('retro_tv', this)">📺 Retro TV Camera Roll (1×3)</div>
+              <div class="tpl-opt" onclick="selectTemplate('silver_stars', this)">✨ Silver Stars Strip (1×3)</div>
+              <div class="tpl-opt" onclick="selectTemplate('terracotta_scallop', this)">🎀 Terracotta Scallop (1×3)</div>
+              <div class="tpl-opt" onclick="selectTemplate('ransom_collage', this)">✂️ Ransom Collage Strip (1×4)</div>
+              <div class="tpl-opt" onclick="selectTemplate('floral_pink', this)">🌸 Beige & Pink Floral (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('maroon_stamp', this)">💌 Maroon Postage Stamp (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('brown_polka', this)">🤎 Brown & Cream Polka (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('cream_scrapbook', this)">🧸 Pink Cream Grid (2×2)</div>
               <div class="tpl-opt" onclick="selectTemplate('pink_film', this)">🎞️ Pink Retro Film (1×3)</div>
               <div class="tpl-opt" onclick="selectTemplate('bw_minimal', this)">🤍 Classic B&W Strip (1×4)</div>
-              <div class="tpl-opt" onclick="selectTemplate('vintage_news', this)">📰 Vintage Newspaper (1×4)</div>
+              <div class="tpl-opt" onclick="selectTemplate('vintage_news', this)">🗞️ Vintage Newspaper (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('sky_gingham', this)">🩵 Sky Blue Gingham (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('coquette_cherry', this)">🍒 Coquette Cherry (1×4)</div>
               <div class="tpl-opt" onclick="selectTemplate('y2k_pixel', this)">👾 Y2K Pixel Cyber (1×4)</div>
@@ -178,7 +180,7 @@
 
         <div class="preview-strip-wrap">
           <label style="text-align:center; margin-bottom:8px;">Preview Hasil (4K Photo / GIF)</label>
-          <canvas id="boothCanvas" width="2160" height="6336"></canvas>
+          <canvas id="boothCanvas" width="2160" height="3240"></canvas>
           <img id="gifPreviewImg" style="display:none; max-width:100%; max-height:420px; border-radius:8px; margin:auto; box-shadow:0 10px 24px rgba(87,62,48,0.16);">
 
           <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
