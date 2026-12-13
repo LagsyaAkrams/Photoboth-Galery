@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galeri Berdua • Lagsya & Alisya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- LAYAR KUNCI PIN -->
+  <div id="lockScreen">
+    <div class="lock-card">
+      <div class="lock-badge">🤍 Private Archive</div>
+      <h2>Galeri Berdua</h2>
+      <p>Masukkan PIN untuk membuka kenangan kita</p>
+
+      <div class="pin-dots" id="pinDots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+      <div id="pinError"></div>
+
+      <div class="keypad">
+        <button class="key-btn" onclick="pressDigit('1')">1</button>
+        <button class="key-btn" onclick="pressDigit('2')">2</button>
+        <button class="key-btn" onclick="pressDigit('3')">3</button>
+        <button class="key-btn" onclick="pressDigit('4')">4</button>
+        <button class="key-btn" onclick="pressDigit('5')">5</button>
+        <button class="key-btn" onclick="pressDigit('6')">6</button>
+        <button class="key-btn" onclick="pressDigit('7')">7</button>
+        <button class="key-btn" onclick="pressDigit('8')">8</button>
+        <button class="key-btn" onclick="pressDigit('9')">9</button>
+        <button class="key-btn" onclick="backspacePin()">⌫</button>
+        <button class="key-btn" onclick="pressDigit('0')">0</button>
+        <button class="key-btn action-ok" onclick="submitPin()">Buka</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KONTEN GALERI UTAMA -->
+  <div id="appContent">
+    <div class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1><span id="titleDisplay">Galeri Berdua</span> <span>🌷</span></h1>
+          <p id="subtitleDisplay">Lagsya & Alisya • Arsip foto, photobox & momen bareng</p>
+        </div>
+        <div class="actions">
+          <button class="booth-btn" onclick="openPhotobox()">📸 Photobox</button>
+          <button class="primary" onclick="openModal('uploadModal')">+ Upload Foto</button>
+          <button class="secondary" onclick="syncDriveNow()">↻ Sync</button>
+          <button class="secondary" onclick="startSlideshow()">▶ Slideshow</button>
+          <button class="secondary" onclick="openEditModal()">✎ Edit</button>
+          <button class="secondary" onclick="openModal('pinModal')">🔑 PIN</button>
+          <button class="secondary" onclick="lockNow()">🔒 Kunci</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div id="statusToast"></div>
+
+      <div class="filter-bar">
+        <div class="tabs">
+          <div class="tab active" onclick="setAlbum('Semua', this)">Semua</div>
+          <div class="tab" onclick="setAlbum('Photobox', this)">📸 Photobox</div>
+          <div class="tab" onclick="setAlbum('Nongkrong & Makan', this)">Nongkrong & Makan</div>
+          <div class="tab" onclick="setAlbum('Jalan-jalan', this)">Jalan-jalan</div>
+          <div class="tab" onclick="setAlbum('Random', this)">Random</div>
+        </div>
+        <div class="photo-count" id="photoCount">0 momen</div>
+      </div>
+
+      <div class="masonry-gallery" id="galleryGrid"></div>
+      <div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
+        <button class="secondary" onclick="loadMorePhotos()">Muat Foto Lainnya</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PHOTOBOX STUDIO -->
+  <div class="modal" id="photoboxModal">
+    <div class="modal-box wide">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">📸 Photobox Berdua</h3>
+        <button class="secondary" onclick="closePhotobox()">✕ Tutup</button>
+      </div>
+
+      <div class="booth-grid">
+        <div>
+          <div class="camera-stage" id="cameraStage">
+            <video id="boothVideo" autoplay playsinline muted></video>
+            <div id="cameraFallbackHint">
+              <div style="font-size:2rem; margin-bottom:8px;">🤳</div>
+              <div style="font-weight:700; font-size:0.92rem; margin-bottom:6px;">Izinkan Kamera atau Gunakan Kamera HP</div>
+              <div style="font-size:0.78rem; opacity:0.85; line-height:1.45; margin-bottom:12px;">
+                Klik <b>Izinkan</b> saat browser meminta akses kamera, atau gunakan tombol kamera HP di bawah.
+              </div>
+              <label class="primary" style="margin:0; display:inline-flex; align-items:center; cursor:pointer;">
+                🤳 Buka Kamera Selfie HP
+                <input type="file" accept="image/*" capture="user" style="display:none;" onchange="addSingleCameraShot(this)">
+              </label>
+            </div>
+            <div id="countdownOverlay">3</div>
+            <div id="flashOverlay"></div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="primary" id="btnLiveAuto" onclick="startAutoCapture()">🎬 Mulai Pose (Timer 3d)</button>
+            <button class="secondary" id="btnLiveSnap" onclick="captureSingleNow()">📷 Jepret 1x</button>
+            <label class="secondary" style="margin:0; display:inline-flex; align-items:center; cursor:pointer;">
+              🤳 Kamera HP
+              <input type="file" accept="image/*" capture="user" style="display:none;" onchange="addSingleCameraShot(this)">
+            </label>
+            <label class="secondary" style="margin:0; display:inline-flex; align-items:center; cursor:pointer;">
+              🖼️ Pilih Galeri
+              <input type="file" id="boothFileInput" accept="image/*" multiple style="display:none;" onchange="loadPhotosFromDevice(this)">
+            </label>
+            <button class="secondary" onclick="resetBoothShots()">↺ Ulang</button>
+          </div>
+
+          <div class="mini-slots" id="miniSlots">
+            <div class="slot-thumb">Pose 1</div>
+            <div class="slot-thumb">Pose 2</div>
+            <div class="slot-thumb">Pose 3</div>
+            <div class="slot-thumb">Pose 4</div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <label>Pilih Template Bingkai (6 Pilihan)</label>
+            <div class="template-pills">
+              <div class="tpl-opt active" onclick="selectTemplate('floral_pink', this)">🌸 Beige & Pink Floral (1×4)</div>
+              <div class="tpl-opt" onclick="selectTemplate('maroon_stamp', this)">💌 Maroon Postage Stamp (1×4)</div>
+              <div class="tpl-opt" onclick="selectTemplate('brown_polka', this)">🤎 Brown & Cream Polka (1×4)</div>
+              <div class="tpl-opt" onclick="selectTemplate('cream_scrapbook', this)">🧸 Pink Cream Grid (2×2)</div>
+              <div class="tpl-opt" onclick="selectTemplate('pink_film', this)">🎞️ Pink Retro Film (1×3)</div>
+              <div class="tpl-opt" onclick="selectTemplate('bw_minimal', this)">🤍 Classic B&W Strip (1×4)</div>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label>Filter Warna Foto</label>
+              <select id="boothFilter" onchange="renderBoothCanvas()">
+                <option value="none">Natural Warm</option>
+                <option value="soft">Soft Glow (Cerah Lembut)</option>
+                <option value="bw">Classic Black & White</option>
+              </select>
+            </div>
+            <div>
+              <label>Disimpan Oleh</label>
+              <select id="boothUploader">
+                <option value="Lagsya">Lagsya</option>
+                <option value="Alisya">Alisya</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-strip-wrap">
+          <label style="text-align:center; margin-bottom:8px;">Preview Hasil Photobox</label>
+          <canvas id="boothCanvas" width="600" height="1760"></canvas>
+          <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+            <button class="secondary" onclick="downloadBoothResult()">⬇ Download HP</button>
+            <button class="primary" onclick="saveBoothToGallery()">☁️ Simpan ke Galeri</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Upload Foto Biasa -->
+  <div class="modal" id="uploadModal">
+    <div class="modal-box">
+      <h3>Tambah Foto Baru</h3>
+      <label>Pilih Foto (Bisa pilih banyak sekaligus)</label>
+      <input type="file" id="photoInput" accept="image/*" multiple>
+
+      <div class="row-2">
+        <div>
+          <label>Album</label>
+          <select id="albumInput">
+            <option value="Nongkrong & Makan">Nongkrong & Makan</option>
+            <option value="Jalan-jalan">Jalan-jalan</option>
+            <option value="Photobox">Photobox</option>
+            <option value="Random">Random</option>
+          </select>
+        </div>
+        <div>
+          <label>Diupload Oleh</label>
+          <select id="uploaderInput">
+            <option value="Lagsya">Lagsya</option>
+            <option value="Alisya">Alisya</option>
+          </select>
+        </div>
+      </div>
+
+      <p style="font-size:0.78rem; color:#988073; margin:0 0 16px;">
+        Tanggal upload hari ini akan otomatis ditulis di bawah foto.
+      </p>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('uploadModal')">Batal</button>
+        <button class="primary" onclick="handleBatchUpload()">Upload Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Judul -->
+  <div class="modal" id="editModal">
+    <div class="modal-box">
+      <h3>Edit Judul Galeri</h3>
+      <label>Judul Utama</label>
+      <input type="text" id="editTitle">
+      <label>Subjudul</label>
+      <input type="text" id="editSubtitle">
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('editModal')">Batal</button>
+        <button class="primary" onclick="saveHeader()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ganti PIN -->
+  <div class="modal" id="pinModal">
+    <div class="modal-box">
+      <h3>Ganti PIN Galeri</h3>
+      <label>PIN Lama</label>
+      <input type="password" id="oldPinInput" inputmode="numeric" maxlength="8" placeholder="Masukkan PIN saat ini">
+      <label>PIN Baru (4–8 digit angka)</label>
+      <input type="password" id="newPinInput" inputmode="numeric" maxlength="8" placeholder="Contoh: 123456">
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="secondary" onclick="closeModal('pinModal')">Batal</button>
+        <button class="primary" onclick="handleChangePin()">Update PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Polaroid -->
+  <div class="modal" id="lightbox" onclick="stopSlideshow()">
+    <div class="lightbox-polaroid" onclick="event.stopPropagation()">
+      <img id="lbImg" referrerpolicy="no-referrer" src="">
+      <div class="lb-date" id="lbCaption"></div>
+      <div class="lb-sub" id="lbMeta"></div>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button class="secondary" onclick="prevSlide()">‹ Sebelumnya</button>
+        <button class="secondary" onclick="stopSlideshow()">Tutup</button>
+        <button class="secondary" onclick="nextSlide()">Berikutnya ›</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
