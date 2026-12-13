@@ -44,9 +44,12 @@ function getMaxShotsForTemplate(tpl) {
 }
 
 function showStripPreview() {
-  document.getElementById('boothCanvas').style.display = 'inline-block';
-  document.getElementById('gifPreviewImg').style.display = 'none';
-  document.getElementById('btnBackToStrip').style.display = 'none';
+  const canvasEl = document.getElementById('boothCanvas');
+  const gifEl = document.getElementById('gifPreviewImg');
+  const backBtn = document.getElementById('btnBackToStrip');
+  if (canvasEl) canvasEl.style.display = 'inline-block';
+  if (gifEl) gifEl.style.display = 'none';
+  if (backBtn) backBtn.style.display = 'none';
 }
 
 async function openPhotobox() {
@@ -104,7 +107,7 @@ function closePhotobox() {
 function selectTemplate(tpl, el) {
   selectedTemplate = tpl;
   document.querySelectorAll('.tpl-opt').forEach(x => x.classList.remove('active'));
-  el.classList.add('active');
+  if (el) el.classList.add('active');
   showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
@@ -113,7 +116,8 @@ function selectTemplate(tpl, el) {
 function resetBoothShots() {
   boothShots = [];
   generatedGifDataUrl = '';
-  document.getElementById('btnSaveGifDrive').style.display = 'none';
+  const saveGifBtn = document.getElementById('btnSaveGifDrive');
+  if (saveGifBtn) saveGifBtn.style.display = 'none';
   showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
@@ -222,7 +226,6 @@ function addSingleCameraShot(input) {
 }
 
 function loadPhotosFromDevice(input) {
-  // Bisa pilih banyak foto untuk GIF atau strip
   const files = Array.from(input.files || []).slice(0, 12);
   if (!files.length) return;
   boothShots = [];
@@ -397,7 +400,6 @@ function renderBoothCanvas() {
       drawFlower(ctx, 135, 1180, 34);
       drawFlower(ctx, 945, 1180, 34);
     } else {
-      // Sage Botanical (2x2)
       ctx.fillStyle = '#e5ede3';
       ctx.fillRect(0, 0, 1080, 1350);
 
@@ -601,7 +603,6 @@ function renderBoothCanvas() {
     ctx.restore();
 
   } else if (selectedTemplate === 'vintage_news') {
-    // 7. VINTAGE NEWSPAPER
     ctx.fillStyle = '#ede5d5';
     ctx.fillRect(0, 0, 600, 1760);
 
@@ -629,7 +630,6 @@ function renderBoothCanvas() {
     ctx.fillText('“Captured Moments That Last Forever”', 300, 1695);
 
   } else if (selectedTemplate === 'sky_gingham') {
-    // 8. SKY BLUE GINGHAM
     ctx.fillStyle = '#eef6fc';
     ctx.fillRect(0, 0, 600, 1760);
 
@@ -651,7 +651,6 @@ function renderBoothCanvas() {
     ctx.fillText(`Lagsya & Alisya ☁️ ${dateInfo.full}`, 300, 1622);
 
   } else if (selectedTemplate === 'coquette_cherry') {
-    // 9. COQUETTE CHERRY RIBBON
     ctx.fillStyle = '#fff3f6';
     ctx.fillRect(0, 0, 600, 1760);
 
@@ -681,7 +680,6 @@ function renderBoothCanvas() {
     ctx.fillText(`xoxo Lagsya & Alisya • ${dateInfo.full}`, 300, 1675);
 
   } else if (selectedTemplate === 'y2k_pixel') {
-    // 10. Y2K PIXEL CYBER
     const grad = ctx.createLinearGradient(0, 0, 600, 1760);
     grad.addColorStop(0, '#c8b6ff');
     grad.addColorStop(0.5, '#ffd6ff');
@@ -689,7 +687,6 @@ function renderBoothCanvas() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 600, 1760);
 
-    // Retro window bar
     ctx.fillStyle = '#3c2a6e';
     ctx.fillRect(42, 42, 516, 44);
     ctx.fillStyle = '#ffffff';
@@ -713,7 +710,6 @@ function renderBoothCanvas() {
     ctx.fillText(`✦ LAGSYA ♥ ALISYA • ${dateInfo.full} ✦`, 300, 1652);
 
   } else if (selectedTemplate === 'golden_sunset') {
-    // 11. GOLDEN SUNSET GRADIENT
     const grad = ctx.createLinearGradient(0, 0, 0, 1760);
     grad.addColorStop(0, '#ff9a76');
     grad.addColorStop(0.5, '#ffcad4');
@@ -739,87 +735,224 @@ function renderBoothCanvas() {
   ctx.restore();
 }
 
-// ==========================================
-// GENERATOR GIF ANIMASI DARI SEMUA FOTO
-// ==========================================
+// =======================================================
+// INTERNAL GIF ENCODER (MURNI JS - TANPA LIBRARY LUAR)
+// =======================================================
+function encodeFramesToGifDataUrl(canvases, delayCs = 42) {
+  const width = canvases[0].width;
+  const height = canvases[0].height;
+  const out = [];
+
+  const writeStr = s => { for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i)); };
+  const writeU16 = v => { out.push(v & 0xff, (v >> 8) & 0xff); };
+
+  // Global 216 Web-Safe Palette + 40 Grayscale = 256 colors
+  const palette = [];
+  for (let r = 0; r < 6; r++) {
+    for (let g = 0; g < 6; g++) {
+      for (let b = 0; b < 6; b++) {
+        palette.push([r * 51, g * 51, b * 51]);
+      }
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const v = Math.round((i / 39) * 255);
+    palette.push([v, v, v]);
+  }
+
+  writeStr('GIF89a');
+  writeU16(width);
+  writeU16(height);
+  out.push(0xf7, 0, 0); // Global Color Table 256 colors
+
+  for (let i = 0; i < 256; i++) {
+    out.push(palette[i][0], palette[i][1], palette[i][2]);
+  }
+
+  // Netscape 2.0 Infinite Loop Block
+  out.push(0x21, 0xff, 0x0b);
+  writeStr('NETSCAPE2.0');
+  out.push(0x03, 0x01, 0x00, 0x00, 0x00);
+
+  canvases.forEach(cvs => {
+    const imgData = cvs.getContext('2d').getImageData(0, 0, width, height).data;
+    const indices = new Uint8Array(width * height);
+
+    for (let p = 0, idx = 0; p < imgData.length; p += 4, idx++) {
+      const r = imgData[p], g = imgData[p + 1], b = imgData[p + 2];
+      // Fast 6x6x6 cube lookup
+      const ri = Math.min(5, Math.round(r / 51));
+      const gi = Math.min(5, Math.round(g / 51));
+      const bi = Math.min(5, Math.round(b / 51));
+      indices[idx] = ri * 36 + gi * 6 + bi;
+    }
+
+    // Graphic Control Extension
+    out.push(0x21, 0xf9, 0x04, 0x00);
+    writeU16(delayCs);
+    out.push(0x00, 0x00);
+
+    // Image Descriptor
+    out.push(0x2c);
+    writeU16(0);
+    writeU16(0);
+    writeU16(width);
+    writeU16(height);
+    out.push(0x00);
+
+    // LZW Compression
+    const minCodeSize = 8;
+    out.push(minCodeSize);
+    const lzwBytes = lzwEncode(indices, minCodeSize);
+    for (let offset = 0; offset < lzwBytes.length; offset += 255) {
+      const chunk = lzwBytes.slice(offset, offset + 255);
+      out.push(chunk.length);
+      for (let k = 0; k < chunk.length; k++) out.push(chunk[k]);
+    }
+    out.push(0x00);
+  });
+
+  out.push(0x3b); // Trailer
+
+  const u8 = new Uint8Array(out);
+  let binary = '';
+  for (let i = 0; i < u8.length; i += 8192) {
+    binary += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  }
+  return 'data:image/gif;base64,' + btoa(binary);
+}
+
+function lzwEncode(indices, minCodeSize) {
+  const clearCode = 1 << minCodeSize;
+  const endCode = clearCode + 1;
+  let codeSize = minCodeSize + 1;
+  let nextCode = endCode + 1;
+  let dict = new Map();
+
+  const bytes = [];
+  let bitBuf = 0;
+  let bitCount = 0;
+
+  const emit = code => {
+    bitBuf |= code << bitCount;
+    bitCount += codeSize;
+    while (bitCount >= 8) {
+      bytes.push(bitBuf & 0xff);
+      bitBuf >>= 8;
+      bitCount -= 8;
+    }
+  };
+
+  const resetDict = () => {
+    dict.clear();
+    codeSize = minCodeSize + 1;
+    nextCode = endCode + 1;
+  };
+
+  emit(clearCode);
+  let prefix = indices[0];
+
+  for (let i = 1; i < indices.length; i++) {
+    const k = indices[i];
+    const key = (prefix << 8) | k;
+    const found = dict.get(key);
+    if (found !== undefined) {
+      prefix = found;
+    } else {
+      emit(prefix);
+      if (nextCode < 4096) {
+        dict.set(key, nextCode++);
+        if (nextCode > (1 << codeSize) && codeSize < 12) {
+          codeSize++;
+        }
+      } else {
+        emit(clearCode);
+        resetDict();
+      }
+      prefix = k;
+    }
+  }
+
+  emit(prefix);
+  emit(endCode);
+  if (bitCount > 0) bytes.push(bitBuf & 0xff);
+  return bytes;
+}
+
 async function generateBoothGif() {
   const validShots = boothShots.filter(Boolean);
   if (validShots.length < 2) {
     return alert('Minimal harus ada 2 foto dulu (jepret kamera atau pilih dari galeri) untuk membuat GIF animasi!');
   }
-  if (typeof gifshot === 'undefined') {
-    return alert('Library pembuat GIF sedang dimuat, coba klik lagi dalam beberapa detik.');
-  }
 
   const btnGif = document.getElementById('btnMakeGif');
-  const origText = btnGif.textContent;
-  btnGif.textContent = '⏳ Merangkai GIF...';
-  btnGif.disabled = true;
+  const origText = btnGif ? btnGif.textContent : '';
+  if (btnGif) {
+    btnGif.textContent = '⏳ Merangkai GIF...';
+    btnGif.disabled = true;
+  }
 
-  const filterType = document.getElementById('boothFilter').value;
-  const dateInfo = getIndoDateShort();
+  await new Promise(r => setTimeout(r, 40));
 
-  // Render setiap foto menjadi frame berbingkai dengan filter yang dipilih
-  const frameUrls = validShots.map((img, idx) => {
-    const fc = document.createElement('canvas');
-    fc.width = 640;
-    fc.height = 800;
-    const fctx = fc.getContext('2d');
-    fctx.imageSmoothingEnabled = true;
-    fctx.imageSmoothingQuality = 'high';
+  try {
+    const filterType = document.getElementById('boothFilter').value;
+    const dateInfo = getIndoDateShort();
 
-    // Bingkai Polaroid Aesthetic
-    fctx.fillStyle = '#fff9f6';
-    fctx.fillRect(0, 0, 640, 800);
+    const frameCanvases = validShots.map((img, idx) => {
+      const fc = document.createElement('canvas');
+      fc.width = 480;
+      fc.height = 600;
+      const fctx = fc.getContext('2d');
+      fctx.imageSmoothingEnabled = true;
+      fctx.imageSmoothingQuality = 'high';
 
-    fctx.strokeStyle = '#ead7cb';
-    fctx.lineWidth = 4;
-    fctx.strokeRect(14, 14, 612, 772);
+      fctx.fillStyle = '#fff9f6';
+      fctx.fillRect(0, 0, 480, 600);
 
-    drawCoverImage(fctx, img, 34, 36, 572, 620, filterType, 12);
+      fctx.strokeStyle = '#ead7cb';
+      fctx.lineWidth = 4;
+      fctx.strokeRect(10, 10, 460, 580);
 
-    fctx.fillStyle = '#573e30';
-    fctx.font = '700 36px "Caveat", cursive';
-    fctx.textAlign = 'center';
-    fctx.fillText(`Lagsya & Alisya ♥  (${idx + 1}/${validShots.length})`, 320, 712);
+      drawCoverImage(fctx, img, 26, 28, 428, 462, filterType, 10);
 
-    fctx.fillStyle = '#988073';
-    fctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-    fctx.fillText(dateInfo.full, 320, 748);
+      fctx.fillStyle = '#573e30';
+      fctx.font = '700 28px "Caveat", cursive';
+      fctx.textAlign = 'center';
+      fctx.fillText(`Lagsya & Alisya ♥  (${idx + 1}/${validShots.length})`, 240, 534);
 
-    return fc.toDataURL('image/jpeg', 0.92);
-  });
+      fctx.fillStyle = '#988073';
+      fctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+      fctx.fillText(dateInfo.full, 240, 562);
 
-  // Buat efek boomerang halus (maju lalu mundur jika foto >= 3)
-  const sequence = frameUrls.length >= 3
-    ? [...frameUrls, ...frameUrls.slice(1, -1).reverse()]
-    : frameUrls;
+      return fc;
+    });
 
-  gifshot.createGIF({
-    images: sequence,
-    gifWidth: 640,
-    gifHeight: 800,
-    interval: 0.45,
-    numFrames: sequence.length,
-    frameDuration: 1,
-    sampleInterval: 10
-  }, function (obj) {
-    btnGif.textContent = origText;
-    btnGif.disabled = false;
+    const sequence = frameCanvases.length >= 3
+      ? [...frameCanvases, ...frameCanvases.slice(1, -1).reverse()]
+      : frameCanvases;
 
-    if (!obj.error) {
-      generatedGifDataUrl = obj.image;
-      const gifImg = document.getElementById('gifPreviewImg');
+    generatedGifDataUrl = encodeFramesToGifDataUrl(sequence, 42);
+
+    const gifImg = document.getElementById('gifPreviewImg');
+    if (gifImg) {
       gifImg.src = generatedGifDataUrl;
       gifImg.style.display = 'block';
-      document.getElementById('boothCanvas').style.display = 'none';
-      document.getElementById('btnSaveGifDrive').style.display = 'inline-block';
-      document.getElementById('btnBackToStrip').style.display = 'inline-block';
-      showToast('GIF berhasil dibuat! Klik "Simpan GIF ke Drive" atau Download.', true);
-    } else {
-      alert('Gagal membuat GIF: ' + obj.errorMsg);
     }
-  });
+    document.getElementById('boothCanvas').style.display = 'none';
+    const saveGifBtn = document.getElementById('btnSaveGifDrive');
+    const backBtn = document.getElementById('btnBackToStrip');
+    if (saveGifBtn) saveGifBtn.style.display = 'inline-block';
+    if (backBtn) backBtn.style.display = 'inline-block';
+
+    showToast('GIF berhasil dibuat! Klik "Simpan GIF ke Drive" atau "Download 4K".', true);
+  } catch (err) {
+    alert('Gagal membuat GIF: ' + err.message);
+  } finally {
+    if (btnGif) {
+      btnGif.textContent = origText;
+      btnGif.disabled = false;
+    }
+  }
 }
 
 async function saveGifToGallery() {
@@ -846,9 +979,8 @@ async function saveGifToGallery() {
 }
 
 function downloadBoothResult() {
-  // Jika sedang melihat preview GIF, download file .gif; jika tidak, download foto strip 4K
   const gifEl = document.getElementById('gifPreviewImg');
-  if (gifEl.style.display !== 'none' && generatedGifDataUrl) {
+  if (gifEl && gifEl.style.display !== 'none' && generatedGifDataUrl) {
     const link = document.createElement('a');
     link.download = `Photobox_GIF_Lagsya_Alisya_${Date.now()}.gif`;
     link.href = generatedGifDataUrl;
