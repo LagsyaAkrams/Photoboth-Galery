@@ -307,7 +307,6 @@ function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
   ctx.save();
   ctx.filter = 'none';
 
-  // Efek flash digicam Y2K
   if (filterType === 'y2k_cyber') {
     const flashGrad = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, w * 0.1, x + w * 0.5, y + h * 0.5, w * 0.75);
     flashGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
@@ -317,7 +316,6 @@ function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
     ctx.fillRect(x, y, w, h);
   }
 
-  // Efek garis scanline & timestamp camcorder 90s
   if (filterType === 'camcorder_90s') {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     for (let sy = y; sy < y + h; sy += 6) {
@@ -329,7 +327,6 @@ function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
     ctx.fillText('REC ● 1998', x + w - 14, y + h - 14);
   }
 
-  // Efek warm light leak untuk Kodak
   if (filterType === 'kodak' || filterType === 'kodak_portra') {
     const leak = ctx.createLinearGradient(x, y, x + w * 0.45, y + h * 0.3);
     leak.addColorStop(0, 'rgba(255, 145, 70, 0.18)');
@@ -338,7 +335,6 @@ function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
     ctx.fillRect(x, y, w, h);
   }
 
-  // Efek halation merah halus untuk Cinestill 800T
   if (filterType === 'cinestill') {
     const halation = ctx.createRadialGradient(x + w * 0.85, y + h * 0.2, 5, x + w * 0.85, y + h * 0.2, w * 0.5);
     halation.addColorStop(0, 'rgba(255, 75, 95, 0.22)');
@@ -347,7 +343,6 @@ function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
     ctx.fillRect(x, y, w, h);
   }
 
-  // Efek fade pudar khas Polaroid lama
   if (filterType === 'polaroid_fade') {
     ctx.fillStyle = 'rgba(245, 236, 218, 0.14)';
     ctx.fillRect(x, y, w, h);
@@ -440,7 +435,6 @@ function renderBoothCanvas() {
   const filterType = document.getElementById('boothFilter').value;
   const dateInfo = getIndoDateShort();
 
-  // --- TEMPLATE 1: KORAN KISAH DUA HATI (3 FOTO) ---
   if (selectedTemplate === 'koran_dua_hati') {
     canvas.width = 2160;
     canvas.height = 3240;
@@ -604,7 +598,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 2: RETRO TV CAMERA ROLL (1x3) ---
   if (selectedTemplate === 'retro_tv') {
     canvas.width = 2160;
     canvas.height = 5760;
@@ -727,7 +720,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 3: SILVER STARS STRIP (1x3) ---
   if (selectedTemplate === 'silver_stars') {
     canvas.width = 2160;
     canvas.height = 5760;
@@ -799,7 +791,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 4: TERRACOTTA STRIPE SCALLOP (1x3) ---
   if (selectedTemplate === 'terracotta_scallop') {
     canvas.width = 2160;
     canvas.height = 5760;
@@ -868,7 +859,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 5: RANSOM COLLAGE "TOGETHER" (1x4) ---
   if (selectedTemplate === 'ransom_collage') {
     canvas.width = 2160;
     canvas.height = 6336;
@@ -956,7 +946,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 2x2 GRID (PINK CREAM & SAGE BOTANICAL) ---
   if (selectedTemplate === 'cream_scrapbook' || selectedTemplate === 'sage_botanical') {
     canvas.width = 2700;
     canvas.height = 3375;
@@ -1027,7 +1016,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 1x3 RETRO FILM ---
   if (selectedTemplate === 'pink_film') {
     canvas.width = 2250;
     canvas.height = 3375;
@@ -1072,7 +1060,6 @@ function renderBoothCanvas() {
     return;
   }
 
-  // --- TEMPLATE 1x4 STRIP LAINNYA ---
   canvas.width = 2160;
   canvas.height = 6336;
   ctx.save();
@@ -1687,57 +1674,311 @@ async function saveBoothToGallery() {
 }
 
 // =======================================================
-// GAME: TRUTH OR DARE BERDUA (EDISI USIA 20-30AN)
+// PUSAT GAME SERU BERDUA & LEADERBOARD PER GAME
 // =======================================================
+let activeGamePlayer = 'Lagsya';
+let activeGameTab = 'matrix';
+
+const GAME_TITLES = {
+  matrix: '🏆 Leaderboard: Matrix Memory (Skor Tertinggi)',
+  reflex: '🏆 Leaderboard: Adu Refleks (Tercepat ms)',
+  schulte: '🏆 Leaderboard: Urut 1–16 (Tercepat Detik)',
+  tod: '🏆 Leaderboard: Truth or Dare (Total Ronde)'
+};
+
+function openGamesModal() {
+  openModal('gamesModal');
+  renderLeaderboard();
+  initMatrixPreview();
+  initSchultePreview();
+}
+
+function setActiveGamePlayer(name) {
+  activeGamePlayer = name;
+  todCurrentPlayer = name;
+  document.getElementById('gamePlayerLagsya').classList.toggle('active', name === 'Lagsya');
+  document.getElementById('gamePlayerAlisya').classList.toggle('active', name === 'Alisya');
+}
+
+function switchGameTab(tab, el) {
+  activeGameTab = tab;
+  document.querySelectorAll('.game-tab').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.game-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  renderLeaderboard();
+}
+
+function getGameLeaderboards() {
+  try {
+    return JSON.parse(localStorage.getItem('galeri_game_leaderboards') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveGameScore(gameKey, player, value, displayLabel) {
+  const all = getGameLeaderboards();
+  if (!all[gameKey]) all[gameKey] = [];
+
+  if (gameKey === 'tod') {
+    const existing = all.tod.find(x => x.player === player);
+    if (existing) {
+      existing.value += 1;
+      existing.label = `${existing.value} ronde`;
+    } else {
+      all.tod.push({ player, value: 1, label: '1 ronde' });
+    }
+  } else {
+    all[gameKey].push({
+      player,
+      value,
+      label: displayLabel,
+      date: getIndoDateShort().full
+    });
+  }
+
+  const lowerIsBetter = gameKey === 'reflex' || gameKey === 'schulte';
+  all[gameKey].sort((a, b) => lowerIsBetter ? a.value - b.value : b.value - a.value);
+  all[gameKey] = all[gameKey].slice(0, 6);
+
+  localStorage.setItem('galeri_game_leaderboards', JSON.stringify(all));
+  if (activeGameTab === gameKey) renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const titleEl = document.getElementById('lbGameTitle');
+  const listEl = document.getElementById('leaderboardList');
+  if (!titleEl || !listEl) return;
+
+  titleEl.textContent = GAME_TITLES[activeGameTab] || '🏆 Leaderboard';
+  const rows = getGameLeaderboards()[activeGameTab] || [];
+
+  if (!rows.length) {
+    listEl.innerHTML = `<div style="font-size:0.78rem; color:#988073; text-align:center; padding:8px;">Belum ada skor tercatat. Ayo main duluan!</div>`;
+    return;
+  }
+
+  const medals = ['🥇', '🥈', '🥉', '4.', '5.', '6.'];
+  listEl.innerHTML = rows.map((r, idx) => `
+    <div class="lb-row ${idx === 0 ? 'top-1' : ''}">
+      <span>${medals[idx] || ''} ${r.player === 'Lagsya' ? '👨🏻' : '👩🏻'} <b>${r.player}</b></span>
+      <span>${r.label} ${r.date ? `<small style="color:#988073;">(${r.date})</small>` : ''}</span>
+    </div>
+  `).join('');
+}
+
+function resetCurrentLeaderboard() {
+  if (!confirm('Reset papan skor untuk game ini?')) return;
+  const all = getGameLeaderboards();
+  all[activeGameTab] = [];
+  localStorage.setItem('galeri_game_leaderboards', JSON.stringify(all));
+  renderLeaderboard();
+}
+
+// ---------------- GAME 1: MATRIX MEMORY ----------------
+let matrixState = { level: 1, lives: 3, score: 0, pattern: new Set(), picked: new Set(), canClick: false };
+
+function initMatrixPreview() {
+  const grid = document.getElementById('matrixGrid');
+  if (!grid || grid.children.length) return;
+  grid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+  grid.innerHTML = Array.from({ length: 9 }, () => `<div class="matrix-cell"></div>`).join('');
+}
+
+function startMatrixGame() {
+  matrixState = { level: 1, lives: 3, score: 0, pattern: new Set(), picked: new Set(), canClick: false };
+  document.getElementById('btnStartMatrix').style.display = 'none';
+  nextMatrixRound();
+}
+
+function nextMatrixRound() {
+  const lvl = matrixState.level;
+  const gridSize = lvl >= 7 ? 5 : lvl >= 3 ? 4 : 3;
+  const totalCells = gridSize * gridSize;
+  const targetCount = Math.min(totalCells - 2, lvl + 2);
+
+  matrixState.pattern = new Set();
+  matrixState.picked = new Set();
+  matrixState.canClick = false;
+
+  while (matrixState.pattern.size < targetCount) {
+    matrixState.pattern.add(Math.floor(Math.random() * totalCells));
+  }
+
+  document.getElementById('matrixLevel').textContent = lvl;
+  document.getElementById('matrixLives').textContent = '❤️'.repeat(matrixState.lives);
+  document.getElementById('matrixScore').textContent = matrixState.score;
+  document.getElementById('matrixStatus').textContent = `Perhatikan ${targetCount} kotak yang menyala...`;
+
+  const grid = document.getElementById('matrixGrid');
+  grid.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+  grid.innerHTML = Array.from({ length: totalCells }, (_, idx) => {
+    const isLit = matrixState.pattern.has(idx) ? 'lit' : '';
+    return `<div class="matrix-cell ${isLit}" onclick="clickMatrixCell(${idx}, this)"></div>`;
+  }).join('');
+
+  setTimeout(() => {
+    document.querySelectorAll('#matrixGrid .matrix-cell').forEach(c => c.classList.remove('lit'));
+    matrixState.canClick = true;
+    document.getElementById('matrixStatus').textContent = 'Giliranmu! Klik kotak yang tadi menyala.';
+  }, 1150);
+}
+
+function clickMatrixCell(idx, el) {
+  if (!matrixState.canClick || matrixState.picked.has(idx)) return;
+
+  if (matrixState.pattern.has(idx)) {
+    matrixState.picked.add(idx);
+    el.classList.add('correct');
+    matrixState.score += 10 * matrixState.level;
+    document.getElementById('matrixScore').textContent = matrixState.score;
+
+    if (matrixState.picked.size === matrixState.pattern.size) {
+      matrixState.canClick = false;
+      matrixState.level += 1;
+      document.getElementById('matrixStatus').textContent = 'Mantap! Lanjut level berikutnya...';
+      setTimeout(nextMatrixRound, 700);
+    }
+  } else {
+    el.classList.add('wrong');
+    matrixState.lives -= 1;
+    document.getElementById('matrixLives').textContent = matrixState.lives > 0 ? '❤️'.repeat(matrixState.lives) : '💔';
+
+    if (matrixState.lives <= 0) {
+      matrixState.canClick = false;
+      document.getElementById('matrixStatus').textContent = `Game Over! Skor akhir ${activeGamePlayer}: ${matrixState.score} poin`;
+      document.getElementById('btnStartMatrix').style.display = 'inline-flex';
+      document.getElementById('btnStartMatrix').textContent = '↻ Main Matrix Lagi';
+      if (matrixState.score > 0) {
+        saveGameScore('matrix', activeGamePlayer, matrixState.score, `${matrixState.score} pts (Lv.${matrixState.level})`);
+      }
+    }
+  }
+}
+
+// ---------------- GAME 2: ADU REFLEKS ----------------
+let reflexState = { phase: 'idle', timer: null, startTime: 0, results: [] };
+
+function handleReflexClick() {
+  const box = document.getElementById('reflexBox');
+  const icon = document.getElementById('reflexIcon');
+  const main = document.getElementById('reflexMainText');
+  const sub = document.getElementById('reflexSubText');
+
+  if (reflexState.phase === 'idle') {
+    if (reflexState.results.length >= 3) reflexState.results = [];
+    reflexState.phase = 'wait';
+    box.className = 'reflex-box state-wait';
+    icon.textContent = '🛑';
+    main.textContent = 'Tunggu Hijau... Jangan klik dulu!';
+    sub.textContent = `Percobaan ${reflexState.results.length + 1} dari 3`;
+
+    const delay = 1400 + Math.random() * 2400;
+    reflexState.timer = setTimeout(() => {
+      reflexState.phase = 'go';
+      reflexState.startTime = performance.now();
+      box.className = 'reflex-box state-go';
+      icon.textContent = '🟢';
+      main.textContent = 'KLIK SEKARANG!';
+      sub.textContent = 'Secepat mungkin!';
+    }, delay);
+  } else if (reflexState.phase === 'wait') {
+    clearTimeout(reflexState.timer);
+    reflexState.phase = 'idle';
+    box.className = 'reflex-box state-idle';
+    icon.textContent = '😅';
+    main.textContent = 'Kecepetan! Belum hijau!';
+    sub.textContent = 'Klik lagi untuk mengulang percobaan ini.';
+  } else if (reflexState.phase === 'go') {
+    const ms = Math.round(performance.now() - reflexState.startTime);
+    reflexState.results.push(ms);
+    reflexState.phase = 'idle';
+
+    const avg = Math.round(reflexState.results.reduce((a, b) => a + b, 0) / reflexState.results.length);
+    document.getElementById('reflexRound').textContent = `${reflexState.results.length}/3`;
+    document.getElementById('reflexAvg').textContent = `${avg} ms`;
+
+    box.className = 'reflex-box state-idle';
+    icon.textContent = '⚡';
+
+    if (reflexState.results.length < 3) {
+      main.textContent = `${ms} ms! Klik untuk percobaan ke-${reflexState.results.length + 1}`;
+      sub.textContent = `Rata-rata sementara: ${avg} ms`;
+    } else {
+      main.textContent = `Selesai! Rata-rata ${activeGamePlayer}: ${avg} ms`;
+      sub.textContent = 'Skor masuk leaderboard! Klik untuk main lagi.';
+      saveGameScore('reflex', activeGamePlayer, avg, `${avg} ms`);
+    }
+  }
+}
+
+// ---------------- GAME 3: URUT ANGKA 1-16 ----------------
+let schulteState = { nextNum: 1, startTime: 0, interval: null, running: false };
+
+function initSchultePreview() {
+  const grid = document.getElementById('schulteGrid');
+  if (!grid || grid.children.length) return;
+  grid.innerHTML = Array.from({ length: 16 }, (_, i) => `<div class="schulte-cell">${i + 1}</div>`).join('');
+}
+
+function startSchulteGame() {
+  clearInterval(schulteState.interval);
+  const nums = Array.from({ length: 16 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+  schulteState = { nextNum: 1, startTime: performance.now(), interval: null, running: true };
+
+  document.getElementById('schulteTarget').textContent = '1';
+  document.getElementById('btnStartSchulte').textContent = '↻ Acak Ulang';
+
+  const grid = document.getElementById('schulteGrid');
+  grid.innerHTML = nums.map(n => `<div class="schulte-cell" onclick="clickSchulteCell(${n}, this)">${n}</div>`).join('');
+
+  schulteState.interval = setInterval(() => {
+    const sec = ((performance.now() - schulteState.startTime) / 1000).toFixed(2);
+    document.getElementById('schulteTimer').textContent = `${sec} dtk`;
+  }, 50);
+}
+
+function clickSchulteCell(num, el) {
+  if (!schulteState.running || num !== schulteState.nextNum) return;
+  el.classList.add('done');
+  schulteState.nextNum += 1;
+
+  if (schulteState.nextNum <= 16) {
+    document.getElementById('schulteTarget').textContent = schulteState.nextNum;
+  } else {
+    schulteState.running = false;
+    clearInterval(schulteState.interval);
+    const finalSec = Number(((performance.now() - schulteState.startTime) / 1000).toFixed(2));
+    document.getElementById('schulteTarget').textContent = 'SELESAI!';
+    document.getElementById('schulteTimer').textContent = `${finalSec} dtk`;
+    saveGameScore('schulte', activeGamePlayer, finalSec, `${finalSec} detik`);
+    showToast(`Keren! ${activeGamePlayer} selesai dalam ${finalSec} detik!`, true);
+  }
+}
+
+// ---------------- GAME 4: TRUTH OR DARE BERDUA ----------------
 const DEFAULT_TOD_CARDS = [
-  // --- CHILL / SANTAI (TRUTH) ---
   { type: 'truth', cat: 'chill', text: 'Apa kesan pertama kamu waktu pertama kali ketemu aku, dan bagian mana yang ternyata beda banget dari ekspektasi?' },
   { type: 'truth', cat: 'chill', text: 'Kebiasaan kecilku apa yang diam-diam bikin kamu senyum sendiri kalau lagi inget?' },
   { type: 'truth', cat: 'chill', text: 'Kalau kita punya libur 3 hari tanpa mikirin kerjaan sama sekali, kamu pengen kita ngapain dan ke mana?' },
   { type: 'truth', cat: 'chill', text: 'Momen nge-date atau nongkrong kita yang mana yang paling pengen kamu ulang lagi persis kayak hari itu?' },
-  { type: 'truth', cat: 'chill', text: 'Apa hal paling receh yang pernah bikin kamu cemburu atau kesel tapi nggak jadi kamu bilang?' },
   { type: 'truth', cat: 'chill', text: 'Lagu apa yang kalau keputar otomatis langsung ngingetin kamu sama aku?' },
-  { type: 'truth', cat: 'chill', text: 'Kalau kita lagi beda pendapat soal tempat makan, sebenarnya kamu lebih sering ngalah atau emang beneran terserah?' },
-  { type: 'truth', cat: 'chill', text: 'Foto kita berdua yang mana yang paling sering kamu liatin lagi pas lagi kangen atau lagi capek kerja?' },
-
-  // --- CHILL / SANTAI (DARE) ---
   { type: 'dare', cat: 'chill', text: 'Buka galeri HP kamu, tunjukin foto paling aib atau paling random dari kita berdua yang belum pernah di-post!' },
   { type: 'dare', cat: 'chill', text: 'Tiruin gaya bicara, ekspresi muka, atau kebiasaan khas pasanganmu pas lagi ngantuk atau lagi serius!' },
   { type: 'dare', cat: 'chill', text: 'Buka fitur Photobox di web ini sekarang dan foto 1 strip dengan pose paling konyol tanpa jaim!' },
   { type: 'dare', cat: 'chill', text: 'Sebutin 5 hal yang paling kamu suka dari pasanganmu dalam waktu kurang dari 10 detik!' },
-  { type: 'dare', cat: 'chill', text: 'Kasih rating jujur 1–10 buat outfit pasanganmu hari ini beserta alasannya kayak juri fashion!' },
-  { type: 'dare', cat: 'chill', text: 'Pilih satu lagu di HP kamu, putar bagian reff-nya, dan nyanyiin sambil natap mata pasanganmu!' },
-
-  // --- DEEP TALK (TRUTH) ---
   { type: 'truth', cat: 'deep', text: 'Di fase umur 20–30an yang lagi sibuk-sibuknya ngejar karier & stabilitas ini, dukungan kayak apa dari aku yang paling kamu butuhin?' },
   { type: 'truth', cat: 'deep', text: 'Apa ketakutan terbesar kamu soal masa depan yang jarang kamu ceritain ke orang lain?' },
   { type: 'truth', cat: 'deep', text: 'Kalau suatu hari kita lagi sama-sama capek, stres kerja, dan gampang sensitif, cara komunikasi kayak gimana yang paling aman buat kita?' },
-  { type: 'truth', cat: 'deep', text: 'Hal apa dalam hubungan kita sekarang yang menurut kamu udah paling sehat, dan apa 1 hal yang bisa kita bikin lebih baik lagi?' },
   { type: 'truth', cat: 'deep', text: 'Apa definisi "hidup yang cukup dan bahagia" versi kamu 5 tahun ke depan bersama aku?' },
-  { type: 'truth', cat: 'deep', text: 'Pernah nggak kamu ngerasa insecure atau takut ngecewain aku? Kalau pernah, di momen yang kayak gimana?' },
-  { type: 'truth', cat: 'deep', text: 'Cara minta maaf atau baikan kayak gimana yang paling bikin hati kamu langsung luluh setelah kita berantem?' },
-  { type: 'truth', cat: 'deep', text: 'Apa satu pencapaian atau impian pribadi kamu tahun depan yang kamu harap aku ada di sana buat ngerayain?' },
-  { type: 'truth', cat: 'deep', text: 'Dari semua love language, mana yang paling kerasa penuh di kamu akhir-akhir ini, dan mana yang lagi kamu kangenin?' },
-
-  // --- DEEP TALK (DARE) ---
   { type: 'dare', cat: 'deep', text: 'Pegang tangan pasanganmu, tatap matanya 15 detik tanpa ketawa, lalu ucapin terima kasih buat satu hal spesifik yang dia lakuin belakangan ini.' },
-  { type: 'dare', cat: 'deep', text: 'Tulis 1 harapan atau doa singkat buat hubungan kita ke depan di catatan HP pasanganmu sekarang.' },
-  { type: 'dare', cat: 'deep', text: 'Ceritain dalam 1 menit gimana bayangan akhir pekan ideal kita berdua kalau nanti udah tinggal serumah.' },
   { type: 'dare', cat: 'deep', text: 'Kasih pelukan hangat minimal 20 detik tanpa ngomong apa-apa buat recharge energi pasanganmu.' },
-
-  // --- SPICY / ROMANTIS (TRUTH) ---
   { type: 'truth', cat: 'spicy', text: 'Bagian fisik atau gestur tubuhku yang mana yang paling bikin kamu susah fokus kalau kita lagi deketan?' },
   { type: 'truth', cat: 'spicy', text: 'Momen paling romantis atau paling bikin jantung kamu deg-degan selama kita pacaran itu pas lagi ngapain?' },
-  { type: 'truth', cat: 'spicy', text: 'Kalau malam ini kita punya waktu berdua tanpa gangguan siapa-siapa, skenario kencan paling romantis versi kamu kayak gimana?' },
   { type: 'truth', cat: 'spicy', text: 'Hal manis apa yang sebenarnya sering kamu pengenin aku lakuin tanpa perlu kamu kodein dulu?' },
-  { type: 'truth', cat: 'spicy', text: 'Seberapa sering kamu kepikiran aku di tengah jam sibuk kerja, dan biasanya pas lagi ngapain?' },
-  { type: 'truth', cat: 'spicy', text: 'Dari skala 1–10, seberapa salting kamu kalau aku tiba-tiba natap kamu lama atau bisikin sesuatu?' },
-
-  // --- SPICY / ROMANTIS (DARE) ---
   { type: 'dare', cat: 'spicy', text: 'Bisikin satu kalimat gombal atau pujian paling jujur ke telinga pasanganmu dengan suara pelan!' },
-  { type: 'dare', cat: 'spicy', text: 'Cium kening atau pipi pasanganmu sekarang, lalu bilang kenapa kamu bersyukur punya dia!' },
-  { type: 'dare', cat: 'spicy', text: 'Genggam tangan pasanganmu dan elus punggung tangannya selama 2 giliran ke depan!' },
-  { type: 'dare', cat: 'spicy', text: 'Ambil 1 foto selfie berdua jarak dekat sekarang dan langsung simpan ke Galeri Berdua!' }
+  { type: 'dare', cat: 'spicy', text: 'Cium kening atau pipi pasanganmu sekarang, lalu bilang kenapa kamu bersyukur punya dia!' }
 ];
 
 let todCurrentPlayer = 'Lagsya';
@@ -1746,28 +1987,17 @@ let todUsedTexts = new Set();
 
 function getAllTodCards() {
   let custom = [];
-  try {
-    custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]');
-  } catch (e) {}
+  try { custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]'); } catch (e) {}
   return [...DEFAULT_TOD_CARDS, ...custom];
 }
 
-function openTodModal() {
-  openModal('todModal');
-}
-
-function setTodPlayer(name) {
-  todCurrentPlayer = name;
-  document.getElementById('turnLagsya').classList.toggle('active', name === 'Lagsya');
-  document.getElementById('turnAlisya').classList.toggle('active', name === 'Alisya');
-}
-
 function nextTodTurn() {
-  setTodPlayer(todCurrentPlayer === 'Lagsya' ? 'Alisya' : 'Lagsya');
+  const next = activeGamePlayer === 'Lagsya' ? 'Alisya' : 'Lagsya';
+  setActiveGamePlayer(next);
   const card = document.getElementById('todCard');
   card.classList.remove('is-truth', 'is-dare');
-  document.getElementById('todBadge').textContent = `GILIRAN ${todCurrentPlayer.toUpperCase()}`;
-  document.getElementById('todText').innerHTML = `Sekarang giliran <b>${todCurrentPlayer}</b>! Pilih <b>Truth</b> atau <b>Dare</b>.`;
+  document.getElementById('todBadge').textContent = `GILIRAN ${next.toUpperCase()}`;
+  document.getElementById('todText').innerHTML = `Sekarang giliran <b>${next}</b>! Pilih <b>Truth</b> atau <b>Dare</b>.`;
 }
 
 function setTodCategory(cat, el) {
@@ -1779,11 +2009,7 @@ function setTodCategory(cat, el) {
 function drawTodCard(mode) {
   const chosenType = mode === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : mode;
   const allCards = getAllTodCards();
-
-  let pool = allCards.filter(c =>
-    c.type === chosenType && (todCategory === 'all' || c.cat === todCategory)
-  );
-
+  let pool = allCards.filter(c => c.type === chosenType && (todCategory === 'all' || c.cat === todCategory));
   let unplayed = pool.filter(c => !todUsedTexts.has(c.text));
   if (!unplayed.length) {
     pool.forEach(c => todUsedTexts.delete(c.text));
@@ -1792,6 +2018,7 @@ function drawTodCard(mode) {
 
   const picked = unplayed[Math.floor(Math.random() * unplayed.length)];
   todUsedTexts.add(picked.text);
+  saveGameScore('tod', activeGamePlayer, 1, '1 ronde');
 
   const cardEl = document.getElementById('todCard');
   cardEl.classList.remove('is-truth', 'is-dare');
@@ -1800,9 +2027,8 @@ function drawTodCard(mode) {
   setTimeout(() => {
     cardEl.classList.add(chosenType === 'truth' ? 'is-truth' : 'is-dare');
     cardEl.style.transform = 'scale(1)';
-
     const catLabels = { chill: '☕ Santai', deep: '🌙 Deep Talk', spicy: '🔥 Romantis' };
-    document.getElementById('todBadge').textContent = `${chosenType.toUpperCase()} • ${todCurrentPlayer.toUpperCase()}`;
+    document.getElementById('todBadge').textContent = `${chosenType.toUpperCase()} • ${activeGamePlayer.toUpperCase()}`;
     document.getElementById('todText').textContent = picked.text;
     document.getElementById('todSub').textContent = `Kategori: ${catLabels[picked.cat] || 'Custom'} • Jawab/lakukan dengan jujur ya!`;
   }, 120);
@@ -1812,15 +2038,11 @@ function addCustomTod() {
   const input = document.getElementById('customTodInput');
   const text = input.value.trim();
   if (!text) return alert('Tulis dulu pertanyaan atau tantangannya.');
-
   const type = document.getElementById('customTodType').value;
   const cat = document.getElementById('customTodCat').value;
 
   let custom = [];
-  try {
-    custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]');
-  } catch (e) {}
-
+  try { custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]'); } catch (e) {}
   custom.push({ type, cat, text });
   localStorage.setItem('galeri_custom_tod', JSON.stringify(custom));
   input.value = '';
