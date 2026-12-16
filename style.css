@@ -617,7 +617,7 @@ select {
 }
 
 /* =========================================
-   TRUTH OR DARE MODAL
+   PUSAT GAME & LEADERBOARD BERDUA
    ========================================= */
 .tod-turn-bar {
   display: flex;
@@ -640,6 +640,147 @@ select {
 .turn-pill.active {
   background: var(--brown-warm);
   color: #ffffff;
+}
+
+.game-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.game-tab {
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 1px solid var(--border-sand);
+  background: #fdf9f7;
+  color: var(--brown-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.game-tab.active {
+  background: var(--pink-accent);
+  color: #ffffff;
+  border-color: var(--pink-accent);
+}
+
+.game-panel {
+  display: none;
+}
+
+.game-panel.active {
+  display: block;
+}
+
+.game-header-info {
+  display: flex;
+  justify-content: space-between;
+  background: #faf2ed;
+  border: 1px solid var(--border-sand);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  margin-bottom: 10px;
+}
+
+.game-status-banner {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brown-muted);
+  margin-bottom: 10px;
+}
+
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 290px;
+  margin: 0 auto;
+}
+
+.matrix-cell {
+  aspect-ratio: 1 / 1;
+  background: #f3e5dd;
+  border-radius: 12px;
+  border: 1px solid #e2cfc4;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.18s ease;
+}
+
+.matrix-cell:active {
+  transform: scale(0.93);
+}
+
+.matrix-cell.lit {
+  background: var(--pink-accent);
+  border-color: var(--pink-dark);
+  box-shadow: 0 0 14px rgba(229, 124, 148, 0.55);
+}
+
+.matrix-cell.correct {
+  background: #5ca878;
+  border-color: #468a5f;
+}
+
+.matrix-cell.wrong {
+  background: #d94a64;
+  border-color: #b5344b;
+}
+
+.reflex-box {
+  border-radius: 18px;
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+
+.reflex-box.state-idle {
+  background: #f8ebe4;
+  border: 2px dashed #d8bfb2;
+  color: var(--brown-warm);
+}
+
+.reflex-box.state-wait {
+  background: #d9536f;
+  color: #ffffff;
+}
+
+.reflex-box.state-go {
+  background: #48a868;
+  color: #ffffff;
+}
+
+.schulte-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 310px;
+  margin: 0 auto;
+}
+
+.schulte-cell {
+  aspect-ratio: 1 / 1;
+  background: #fff9f6;
+  border: 1.5px solid var(--border-sand);
+  border-radius: 12px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--brown-warm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.schulte-cell.done {
+  background: var(--pink-soft);
+  color: var(--pink-dark);
+  border-color: var(--pink-accent);
+  opacity: 0.55;
 }
 
 .tod-cats {
@@ -670,7 +811,7 @@ select {
   border: 2px solid var(--border-sand);
   border-radius: 18px;
   padding: 24px 18px;
-  min-height: 170px;
+  min-height: 165px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -718,6 +859,30 @@ select {
   background: #d64568;
   color: #ffffff;
   padding: 11px;
+}
+
+.leaderboard-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--border-sand);
+}
+
+.lb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 12px;
+  background: #fdf8f5;
+  border: 1px solid #f0e1d8;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+}
+
+.lb-row.top-1 {
+  background: #fff3f6;
+  border-color: #f0b6c5;
+  font-weight: 700;
 }
 
 /* =========================================
