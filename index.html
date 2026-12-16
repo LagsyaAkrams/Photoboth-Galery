@@ -51,6 +51,7 @@
         </div>
         <div class="actions">
           <button class="booth-btn" onclick="openPhotobox()">📸 Photobox & GIF</button>
+          <button class="tod-btn" onclick="openTodModal()">🃏 Truth or Dare</button>
           <button class="primary" onclick="openModal('uploadModal')">+ Upload Foto</button>
           <button class="secondary" onclick="syncDriveNow()">↻ Sync</button>
           <button class="secondary" onclick="startSlideshow()">▶ Slideshow</button>
@@ -154,15 +155,23 @@
 
           <div class="row-2">
             <div>
-              <label>Efek / Filter Warna (10 Pilihan)</label>
+              <label>Efek / Filter Warna (18 Pilihan)</label>
               <select id="boothFilter" onchange="renderBoothCanvas()">
                 <option value="none">✨ Natural Warm</option>
-                <option value="soft">🌸 Soft Glow (Cerah Lembut)</option>
-                <option value="rosy">🍑 Rosy Peach Blush</option>
+                <option value="kodak_portra">🎞️ Kodak Portra 400</option>
                 <option value="kodak">🎞️ Vintage Kodak 90s</option>
-                <option value="fuji">🧊 Fuji Film Cool</option>
+                <option value="y2k_cyber">📀 Y2K Cyber Flash</option>
+                <option value="camcorder_90s">📼 Retro Camcorder 90s</option>
+                <option value="cinestill">🌃 Cinestill 800T</option>
+                <option value="polaroid_fade">🖼️ Polaroid Fade</option>
+                <option value="fuji">🧊 Fuji Superia Cool</option>
+                <option value="soft">🌸 Soft Glow (Cerah Lembut)</option>
+                <option value="strawberry">🍓 Strawberry Milk</option>
+                <option value="rosy">🍑 Rosy Peach Blush</option>
                 <option value="golden">☀️ Golden Hour</option>
+                <option value="autumn">🍂 Warm Autumn</option>
                 <option value="pastel">🦄 Dreamy Pastel</option>
+                <option value="mint">🩵 Cool Mint Breeze</option>
                 <option value="sepia">📜 Sepia Nostalgia</option>
                 <option value="bw">🖤 Classic Black & White</option>
                 <option value="noir">🎬 High Contrast Noir</option>
@@ -183,20 +192,93 @@
           <canvas id="boothCanvas" width="2160" height="3240"></canvas>
           <img id="gifPreviewImg" style="display:none; max-width:100%; max-height:420px; border-radius:8px; margin:auto; box-shadow:0 10px 24px rgba(87,62,48,0.16);">
 
-          <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
-            <button class="secondary" onclick="downloadBoothResult()">⬇ Download 4K</button>
-            <button class="primary" onclick="saveBoothToGallery()">☁️ Simpan Foto 4K</button>
+          <!-- MENU SAVE UTAMA (FOTO, GIF, ATAU KEDUANYA) -->
+          <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+            <button class="booth-btn" style="width:100%; padding:11px 14px; font-size:0.86rem;" onclick="saveBothToGallery()">✨ Simpan Keduanya (Foto 4K + GIF) ke Drive</button>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button class="primary" onclick="saveBoothToGallery()">☁️ Simpan Foto 4K</button>
+              <button class="secondary" onclick="saveGifDirectToGallery()">🎞️ Simpan GIF Saja</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button class="secondary" onclick="downloadBoothResult()">⬇ Download Preview</button>
+              <button class="secondary" onclick="downloadBothResults()">⬇ Download Keduanya</button>
+            </div>
           </div>
 
           <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #d8c2b5;">
             <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
-              <button class="booth-btn" id="btnMakeGif" onclick="generateBoothGif()">🎞️ Buat GIF Animasi</button>
-              <button class="secondary" id="btnSaveGifDrive" style="display:none;" onclick="saveGifToGallery()">☁️ Simpan GIF ke Drive</button>
-              <button class="secondary" id="btnBackToStrip" style="display:none;" onclick="showStripPreview()">🖼️ Lihat Strip</button>
+              <button class="secondary" id="btnMakeGif" onclick="generateBoothGif()">▶️ Preview GIF Animasi</button>
+              <button class="secondary" id="btnBackToStrip" style="display:none;" onclick="showStripPreview()">🖼️ Lihat Strip Foto</button>
             </div>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL GAME: TRUTH OR DARE BERDUA -->
+  <div class="modal" id="todModal">
+    <div class="modal-box" style="max-width:500px; text-align:center;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="margin:0;">🃏 Truth or Dare Berdua</h3>
+        <button class="secondary" onclick="closeModal('todModal')">✕ Tutup</button>
+      </div>
+
+      <!-- Indikator Giliran -->
+      <div class="tod-turn-bar">
+        <span>Giliran:</span>
+        <button class="turn-pill active" id="turnLagsya" onclick="setTodPlayer('Lagsya')">👨🏻 Lagsya</button>
+        <button class="turn-pill" id="turnAlisya" onclick="setTodPlayer('Alisya')">👩🏻 Alisya</button>
+      </div>
+
+      <!-- Filter Kategori -->
+      <div class="tod-cats">
+        <button class="tod-cat active" onclick="setTodCategory('all', this)">✨ Semua</button>
+        <button class="tod-cat" onclick="setTodCategory('chill', this)">☕ Santai</button>
+        <button class="tod-cat" onclick="setTodCategory('deep', this)">🌙 Deep Talk</button>
+        <button class="tod-cat" onclick="setTodCategory('spicy', this)">🔥 Romantis</button>
+      </div>
+
+      <!-- Kartu Utama -->
+      <div class="tod-card" id="todCard">
+        <div class="tod-badge" id="todBadge">PILIH KARTU</div>
+        <div class="tod-text" id="todText">Klik tombol <b>Truth</b> atau <b>Dare</b> di bawah buat mulai giliranmu!</div>
+        <div class="tod-sub" id="todSub">Edisi Pasangan 20–30an • Lagsya & Alisya</div>
+      </div>
+
+      <!-- Tombol Pilih Truth / Dare / Acak -->
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:14px;">
+        <button class="tod-action truth" onclick="drawTodCard('truth')">💬 TRUTH</button>
+        <button class="tod-action dare" onclick="drawTodCard('dare')">⚡ DARE</button>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:center; margin-top:10px;">
+        <button class="secondary" style="flex:1;" onclick="drawTodCard('random')">🎲 Acak (Truth / Dare)</button>
+        <button class="secondary" onclick="nextTodTurn()">Selesai & Ganti Giliran ➔</button>
+      </div>
+
+      <!-- Tambah Kartu Custom -->
+      <details style="margin-top:16px; text-align:left; background:#fdf8f5; padding:10px 12px; border-radius:12px; border:1px solid #eedcd2;">
+        <summary style="font-size:0.8rem; font-weight:700; color:#7c5e4e; cursor:pointer;">+ Tambah Pertanyaan / Tantangan Sendiri</summary>
+        <div style="margin-top:10px;">
+          <div class="row-2" style="margin-bottom:8px;">
+            <select id="customTodType" style="margin-bottom:0;">
+              <option value="truth">💬 Truth</option>
+              <option value="dare">⚡ Dare</option>
+            </select>
+            <select id="customTodCat" style="margin-bottom:0;">
+              <option value="chill">☕ Santai</option>
+              <option value="deep">🌙 Deep Talk</option>
+              <option value="spicy">🔥 Romantis</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="customTodInput" placeholder="Tulis pertanyaan/dare..." style="margin-bottom:0;">
+            <button class="primary" onclick="addCustomTod()">Simpan</button>
+          </div>
+        </div>
+      </details>
     </div>
   </div>
 
