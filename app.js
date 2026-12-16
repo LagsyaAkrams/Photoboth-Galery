@@ -123,8 +123,6 @@ function selectTemplate(tpl, el) {
 function resetBoothShots() {
   boothShots = [];
   generatedGifDataUrl = '';
-  const saveGifBtn = document.getElementById('btnSaveGifDrive');
-  if (saveGifBtn) saveGifBtn.style.display = 'none';
   showStripPreview();
   updateMiniSlots();
   renderBoothCanvas();
@@ -172,6 +170,7 @@ function captureSingleNow() {
   if (!img) return alert('Kamera belum siap. Gunakan tombol "Kamera HP" atau "Pilih Galeri".');
   img.onload = () => {
     boothShots.push(img);
+    generatedGifDataUrl = '';
     showStripPreview();
     updateMiniSlots();
     renderBoothCanvas();
@@ -188,6 +187,7 @@ async function startAutoCapture() {
   const maxSlots = getMaxShotsForTemplate(selectedTemplate);
   isCapturing = true;
   boothShots = [];
+  generatedGifDataUrl = '';
   showStripPreview();
   updateMiniSlots();
   const cdEl = document.getElementById('countdownOverlay');
@@ -222,6 +222,7 @@ function addSingleCameraShot(input) {
     const img = new Image();
     img.onload = () => {
       boothShots.push(img);
+      generatedGifDataUrl = '';
       showStripPreview();
       updateMiniSlots();
       renderBoothCanvas();
@@ -236,6 +237,7 @@ function loadPhotosFromDevice(input) {
   const files = Array.from(input.files || []).slice(0, 12);
   if (!files.length) return;
   boothShots = [];
+  generatedGifDataUrl = '';
   let loaded = 0;
   files.forEach((f, idx) => {
     const reader = new FileReader();
@@ -257,29 +259,101 @@ function loadPhotosFromDevice(input) {
   input.value = '';
 }
 
+// =======================================================
+// 18 FILTER WARNA + EFEK OVERLAY (KODAK, Y2K, CAMCORDER, DLL)
+// =======================================================
 function getCanvasFilterCss(filterType) {
   switch (filterType) {
-    case 'bw':
-      return 'grayscale(100%) contrast(1.08)';
-    case 'noir':
-      return 'grayscale(100%) contrast(1.38) brightness(0.95)';
+    case 'kodak_portra':
+      return 'brightness(1.06) contrast(1.04) saturate(1.16) sepia(0.14) hue-rotate(-4deg)';
+    case 'kodak':
+      return 'contrast(1.15) saturate(1.28) sepia(0.24) brightness(1.02)';
+    case 'y2k_cyber':
+      return 'brightness(1.12) contrast(1.22) saturate(1.38) hue-rotate(-14deg)';
+    case 'camcorder_90s':
+      return 'contrast(1.18) saturate(1.22) sepia(0.18) hue-rotate(6deg) brightness(0.98)';
+    case 'cinestill':
+      return 'contrast(1.16) saturate(1.18) hue-rotate(14deg) brightness(0.97)';
+    case 'polaroid_fade':
+      return 'brightness(1.09) contrast(0.86) saturate(0.92) sepia(0.20)';
+    case 'fuji':
+      return 'contrast(1.08) saturate(1.15) hue-rotate(10deg) brightness(1.04)';
     case 'soft':
-      return 'brightness(1.07) contrast(0.95) saturate(1.08) sepia(0.06)';
+      return 'brightness(1.08) contrast(0.94) saturate(1.08) sepia(0.06)';
+    case 'strawberry':
+      return 'brightness(1.08) contrast(0.98) saturate(1.25) sepia(0.12) hue-rotate(-18deg)';
     case 'rosy':
       return 'brightness(1.05) saturate(1.22) sepia(0.14) hue-rotate(-10deg)';
-    case 'kodak':
-      return 'contrast(1.12) saturate(1.25) sepia(0.22) brightness(1.02)';
-    case 'fuji':
-      return 'contrast(1.06) saturate(1.12) hue-rotate(8deg) brightness(1.03)';
     case 'golden':
       return 'brightness(1.06) contrast(1.08) saturate(1.32) sepia(0.26)';
+    case 'autumn':
+      return 'brightness(1.02) contrast(1.12) saturate(1.24) sepia(0.32) hue-rotate(-8deg)';
     case 'pastel':
-      return 'brightness(1.10) contrast(0.88) saturate(1.15) hue-rotate(-5deg)';
+      return 'brightness(1.11) contrast(0.87) saturate(1.15) hue-rotate(-5deg)';
+    case 'mint':
+      return 'brightness(1.06) contrast(0.96) saturate(1.08) hue-rotate(18deg)';
     case 'sepia':
       return 'sepia(0.78) contrast(1.05) brightness(0.98)';
+    case 'bw':
+      return 'grayscale(100%) contrast(1.10)';
+    case 'noir':
+      return 'grayscale(100%) contrast(1.42) brightness(0.94)';
     default:
       return 'sepia(0.05) saturate(1.04) contrast(1.02)';
   }
+}
+
+function drawFilterOverlayEffects(ctx, x, y, w, h, filterType) {
+  ctx.save();
+  ctx.filter = 'none';
+
+  // Efek flash digicam Y2K
+  if (filterType === 'y2k_cyber') {
+    const flashGrad = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, w * 0.1, x + w * 0.5, y + h * 0.5, w * 0.75);
+    flashGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+    flashGrad.addColorStop(0.6, 'rgba(235, 190, 255, 0.08)');
+    flashGrad.addColorStop(1, 'rgba(60, 20, 90, 0.24)');
+    ctx.fillStyle = flashGrad;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Efek garis scanline & timestamp camcorder 90s
+  if (filterType === 'camcorder_90s') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    for (let sy = y; sy < y + h; sy += 6) {
+      ctx.fillRect(x, sy, w, 2);
+    }
+    ctx.fillStyle = 'rgba(255, 210, 80, 0.88)';
+    ctx.font = `700 ${Math.max(12, Math.round(w * 0.036))}px monospace`;
+    ctx.textAlign = 'right';
+    ctx.fillText('REC ● 1998', x + w - 14, y + h - 14);
+  }
+
+  // Efek warm light leak untuk Kodak
+  if (filterType === 'kodak' || filterType === 'kodak_portra') {
+    const leak = ctx.createLinearGradient(x, y, x + w * 0.45, y + h * 0.3);
+    leak.addColorStop(0, 'rgba(255, 145, 70, 0.18)');
+    leak.addColorStop(1, 'rgba(255, 145, 70, 0)');
+    ctx.fillStyle = leak;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Efek halation merah halus untuk Cinestill 800T
+  if (filterType === 'cinestill') {
+    const halation = ctx.createRadialGradient(x + w * 0.85, y + h * 0.2, 5, x + w * 0.85, y + h * 0.2, w * 0.5);
+    halation.addColorStop(0, 'rgba(255, 75, 95, 0.22)');
+    halation.addColorStop(1, 'rgba(0, 180, 210, 0.05)');
+    ctx.fillStyle = halation;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  // Efek fade pudar khas Polaroid lama
+  if (filterType === 'polaroid_fade') {
+    ctx.fillStyle = 'rgba(245, 236, 218, 0.14)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  ctx.restore();
 }
 
 function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
@@ -309,6 +383,7 @@ function drawCoverImage(ctx, img, x, y, w, h, filterType, radius = 12) {
       sy = (img.height - sh) / 2;
     }
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    drawFilterOverlayEffects(ctx, x, y, w, h, filterType);
   } else {
     ctx.fillStyle = '#f3e6de';
     ctx.fillRect(x, y, w, h);
@@ -1395,6 +1470,50 @@ function lzwEncode(indices, minCodeSize) {
   return bytes;
 }
 
+function buildGifDataUrlFromShots() {
+  const validShots = boothShots.filter(Boolean);
+  if (validShots.length < 2) return null;
+
+  const filterType = document.getElementById('boothFilter').value;
+  const dateInfo = getIndoDateShort();
+
+  const frameCanvases = validShots.map((img, idx) => {
+    const fc = document.createElement('canvas');
+    fc.width = 480;
+    fc.height = 600;
+    const fctx = fc.getContext('2d');
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
+
+    fctx.fillStyle = '#fff9f6';
+    fctx.fillRect(0, 0, 480, 600);
+
+    fctx.strokeStyle = '#ead7cb';
+    fctx.lineWidth = 4;
+    fctx.strokeRect(10, 10, 460, 580);
+
+    drawCoverImage(fctx, img, 26, 28, 428, 462, filterType, 10);
+
+    fctx.fillStyle = '#573e30';
+    fctx.font = '700 28px "Caveat", cursive';
+    fctx.textAlign = 'center';
+    fctx.fillText(`Lagsya & Alisya ♥  (${idx + 1}/${validShots.length})`, 240, 534);
+
+    fctx.fillStyle = '#988073';
+    fctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    fctx.fillText(dateInfo.full, 240, 562);
+
+    return fc;
+  });
+
+  const sequence = frameCanvases.length >= 3
+    ? [...frameCanvases, ...frameCanvases.slice(1, -1).reverse()]
+    : frameCanvases;
+
+  generatedGifDataUrl = encodeFramesToGifDataUrl(sequence, 42);
+  return generatedGifDataUrl;
+}
+
 async function generateBoothGif() {
   const validShots = boothShots.filter(Boolean);
   if (validShots.length < 2) {
@@ -1411,56 +1530,17 @@ async function generateBoothGif() {
   await new Promise(r => setTimeout(r, 40));
 
   try {
-    const filterType = document.getElementById('boothFilter').value;
-    const dateInfo = getIndoDateShort();
-
-    const frameCanvases = validShots.map((img, idx) => {
-      const fc = document.createElement('canvas');
-      fc.width = 480;
-      fc.height = 600;
-      const fctx = fc.getContext('2d');
-      fctx.imageSmoothingEnabled = true;
-      fctx.imageSmoothingQuality = 'high';
-
-      fctx.fillStyle = '#fff9f6';
-      fctx.fillRect(0, 0, 480, 600);
-
-      fctx.strokeStyle = '#ead7cb';
-      fctx.lineWidth = 4;
-      fctx.strokeRect(10, 10, 460, 580);
-
-      drawCoverImage(fctx, img, 26, 28, 428, 462, filterType, 10);
-
-      fctx.fillStyle = '#573e30';
-      fctx.font = '700 28px "Caveat", cursive';
-      fctx.textAlign = 'center';
-      fctx.fillText(`Lagsya & Alisya ♥  (${idx + 1}/${validShots.length})`, 240, 534);
-
-      fctx.fillStyle = '#988073';
-      fctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
-      fctx.fillText(dateInfo.full, 240, 562);
-
-      return fc;
-    });
-
-    const sequence = frameCanvases.length >= 3
-      ? [...frameCanvases, ...frameCanvases.slice(1, -1).reverse()]
-      : frameCanvases;
-
-    generatedGifDataUrl = encodeFramesToGifDataUrl(sequence, 42);
-
+    const gifUrl = buildGifDataUrlFromShots();
     const gifImg = document.getElementById('gifPreviewImg');
-    if (gifImg) {
-      gifImg.src = generatedGifDataUrl;
+    if (gifImg && gifUrl) {
+      gifImg.src = gifUrl;
       gifImg.style.display = 'block';
     }
     document.getElementById('boothCanvas').style.display = 'none';
-    const saveGifBtn = document.getElementById('btnSaveGifDrive');
     const backBtn = document.getElementById('btnBackToStrip');
-    if (saveGifBtn) saveGifBtn.style.display = 'inline-block';
     if (backBtn) backBtn.style.display = 'inline-block';
 
-    showToast('GIF berhasil dibuat! Klik "Simpan GIF ke Drive" atau "Download 4K".', true);
+    showToast('Preview GIF siap! Kamu bisa langsung simpan GIF atau simpan keduanya.', true);
   } catch (err) {
     alert('Gagal membuat GIF: ' + err.message);
   } finally {
@@ -1471,19 +1551,22 @@ async function generateBoothGif() {
   }
 }
 
-async function saveGifToGallery() {
-  if (!generatedGifDataUrl) return alert('Buat GIF dulu sebelum menyimpan.');
+async function saveGifDirectToGallery() {
+  const validShots = boothShots.filter(Boolean);
+  if (validShots.length < 2) {
+    return alert('Minimal harus ada 2 foto dulu untuk menyimpan GIF animasi!');
+  }
   const uploader = document.getElementById('boothUploader').value;
-  const fileName = `Photobox_GIF_${Date.now()}.gif`;
-
   closePhotobox();
-  showToast('Menyimpan GIF animasi ke Google Drive...');
+  showToast('Merangkai & menyimpan GIF animasi ke Google Drive...');
 
+  await new Promise(r => setTimeout(r, 40));
   try {
+    const gifUrl = generatedGifDataUrl || buildGifDataUrlFromShots();
     galleryData = await callBackend('uploadPhotoToDrive', {
       pin: activePin,
-      base64Data: generatedGifDataUrl,
-      fileName: fileName,
+      base64Data: gifUrl,
+      fileName: `Photobox_GIF_${Date.now()}.gif`,
       mimeType: 'image/gif',
       meta: { album: 'Photobox', uploadedBy: uploader }
     });
@@ -1491,6 +1574,51 @@ async function saveGifToGallery() {
     showToast('GIF animasi berhasil disimpan ke Google Drive!', true);
   } catch (err) {
     showToast('Gagal menyimpan GIF: ' + err.message, true);
+  }
+}
+
+async function saveBothToGallery() {
+  const validShots = boothShots.filter(Boolean);
+  if (!validShots.length) {
+    return alert('Ambil foto atau pilih foto dulu sebelum menyimpan.');
+  }
+  if (validShots.length < 2) {
+    return alert('Untuk menyimpan Foto + GIF sekaligus, ambil minimal 2 pose foto dulu ya!');
+  }
+
+  const canvas = document.getElementById('boothCanvas');
+  const photoDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  const uploader = document.getElementById('boothUploader').value;
+  const stamp = Date.now();
+
+  closePhotobox();
+  showToast('1/2 • Menyimpan Foto Strip 4K ke Google Drive...');
+
+  try {
+    galleryData = await callBackend('uploadPhotoToDrive', {
+      pin: activePin,
+      base64Data: photoDataUrl,
+      fileName: `Photobox_4K_${stamp}.jpg`,
+      mimeType: 'image/jpeg',
+      meta: { album: 'Photobox', uploadedBy: uploader }
+    });
+    renderGallery(true);
+
+    showToast('2/2 • Merangkai & menyimpan GIF Animasi ke Google Drive...');
+    await new Promise(r => setTimeout(r, 40));
+    const gifUrl = generatedGifDataUrl || buildGifDataUrlFromShots();
+
+    galleryData = await callBackend('uploadPhotoToDrive', {
+      pin: activePin,
+      base64Data: gifUrl,
+      fileName: `Photobox_GIF_${stamp}.gif`,
+      mimeType: 'image/gif',
+      meta: { album: 'Photobox', uploadedBy: uploader }
+    });
+    renderGallery(true);
+    showToast('Mantap! Foto 4K + GIF Animasi keduanya tersimpan di Google Drive!', true);
+  } catch (err) {
+    showToast('Gagal menyimpan keduanya: ' + err.message, true);
   }
 }
 
@@ -1509,6 +1637,28 @@ function downloadBoothResult() {
   link.download = `Photobox_4K_Lagsya_Alisya_${Date.now()}.jpg`;
   link.href = canvas.toDataURL('image/jpeg', 0.98);
   link.click();
+}
+
+function downloadBothResults() {
+  const validShots = boothShots.filter(Boolean);
+  if (!validShots.length) return alert('Ambil foto dulu sebelum download.');
+
+  const stamp = Date.now();
+  const canvas = document.getElementById('boothCanvas');
+  const linkPhoto = document.createElement('a');
+  linkPhoto.download = `Photobox_4K_Lagsya_Alisya_${stamp}.jpg`;
+  linkPhoto.href = canvas.toDataURL('image/jpeg', 0.98);
+  linkPhoto.click();
+
+  if (validShots.length >= 2) {
+    const gifUrl = generatedGifDataUrl || buildGifDataUrlFromShots();
+    setTimeout(() => {
+      const linkGif = document.createElement('a');
+      linkGif.download = `Photobox_GIF_Lagsya_Alisya_${stamp}.gif`;
+      linkGif.href = gifUrl;
+      linkGif.click();
+    }, 350);
+  }
 }
 
 async function saveBoothToGallery() {
@@ -1536,6 +1686,150 @@ async function saveBoothToGallery() {
   }
 }
 
+// =======================================================
+// GAME: TRUTH OR DARE BERDUA (EDISI USIA 20-30AN)
+// =======================================================
+const DEFAULT_TOD_CARDS = [
+  // --- CHILL / SANTAI (TRUTH) ---
+  { type: 'truth', cat: 'chill', text: 'Apa kesan pertama kamu waktu pertama kali ketemu aku, dan bagian mana yang ternyata beda banget dari ekspektasi?' },
+  { type: 'truth', cat: 'chill', text: 'Kebiasaan kecilku apa yang diam-diam bikin kamu senyum sendiri kalau lagi inget?' },
+  { type: 'truth', cat: 'chill', text: 'Kalau kita punya libur 3 hari tanpa mikirin kerjaan sama sekali, kamu pengen kita ngapain dan ke mana?' },
+  { type: 'truth', cat: 'chill', text: 'Momen nge-date atau nongkrong kita yang mana yang paling pengen kamu ulang lagi persis kayak hari itu?' },
+  { type: 'truth', cat: 'chill', text: 'Apa hal paling receh yang pernah bikin kamu cemburu atau kesel tapi nggak jadi kamu bilang?' },
+  { type: 'truth', cat: 'chill', text: 'Lagu apa yang kalau keputar otomatis langsung ngingetin kamu sama aku?' },
+  { type: 'truth', cat: 'chill', text: 'Kalau kita lagi beda pendapat soal tempat makan, sebenarnya kamu lebih sering ngalah atau emang beneran terserah?' },
+  { type: 'truth', cat: 'chill', text: 'Foto kita berdua yang mana yang paling sering kamu liatin lagi pas lagi kangen atau lagi capek kerja?' },
+
+  // --- CHILL / SANTAI (DARE) ---
+  { type: 'dare', cat: 'chill', text: 'Buka galeri HP kamu, tunjukin foto paling aib atau paling random dari kita berdua yang belum pernah di-post!' },
+  { type: 'dare', cat: 'chill', text: 'Tiruin gaya bicara, ekspresi muka, atau kebiasaan khas pasanganmu pas lagi ngantuk atau lagi serius!' },
+  { type: 'dare', cat: 'chill', text: 'Buka fitur Photobox di web ini sekarang dan foto 1 strip dengan pose paling konyol tanpa jaim!' },
+  { type: 'dare', cat: 'chill', text: 'Sebutin 5 hal yang paling kamu suka dari pasanganmu dalam waktu kurang dari 10 detik!' },
+  { type: 'dare', cat: 'chill', text: 'Kasih rating jujur 1–10 buat outfit pasanganmu hari ini beserta alasannya kayak juri fashion!' },
+  { type: 'dare', cat: 'chill', text: 'Pilih satu lagu di HP kamu, putar bagian reff-nya, dan nyanyiin sambil natap mata pasanganmu!' },
+
+  // --- DEEP TALK (TRUTH) ---
+  { type: 'truth', cat: 'deep', text: 'Di fase umur 20–30an yang lagi sibuk-sibuknya ngejar karier & stabilitas ini, dukungan kayak apa dari aku yang paling kamu butuhin?' },
+  { type: 'truth', cat: 'deep', text: 'Apa ketakutan terbesar kamu soal masa depan yang jarang kamu ceritain ke orang lain?' },
+  { type: 'truth', cat: 'deep', text: 'Kalau suatu hari kita lagi sama-sama capek, stres kerja, dan gampang sensitif, cara komunikasi kayak gimana yang paling aman buat kita?' },
+  { type: 'truth', cat: 'deep', text: 'Hal apa dalam hubungan kita sekarang yang menurut kamu udah paling sehat, dan apa 1 hal yang bisa kita bikin lebih baik lagi?' },
+  { type: 'truth', cat: 'deep', text: 'Apa definisi "hidup yang cukup dan bahagia" versi kamu 5 tahun ke depan bersama aku?' },
+  { type: 'truth', cat: 'deep', text: 'Pernah nggak kamu ngerasa insecure atau takut ngecewain aku? Kalau pernah, di momen yang kayak gimana?' },
+  { type: 'truth', cat: 'deep', text: 'Cara minta maaf atau baikan kayak gimana yang paling bikin hati kamu langsung luluh setelah kita berantem?' },
+  { type: 'truth', cat: 'deep', text: 'Apa satu pencapaian atau impian pribadi kamu tahun depan yang kamu harap aku ada di sana buat ngerayain?' },
+  { type: 'truth', cat: 'deep', text: 'Dari semua love language, mana yang paling kerasa penuh di kamu akhir-akhir ini, dan mana yang lagi kamu kangenin?' },
+
+  // --- DEEP TALK (DARE) ---
+  { type: 'dare', cat: 'deep', text: 'Pegang tangan pasanganmu, tatap matanya 15 detik tanpa ketawa, lalu ucapin terima kasih buat satu hal spesifik yang dia lakuin belakangan ini.' },
+  { type: 'dare', cat: 'deep', text: 'Tulis 1 harapan atau doa singkat buat hubungan kita ke depan di catatan HP pasanganmu sekarang.' },
+  { type: 'dare', cat: 'deep', text: 'Ceritain dalam 1 menit gimana bayangan akhir pekan ideal kita berdua kalau nanti udah tinggal serumah.' },
+  { type: 'dare', cat: 'deep', text: 'Kasih pelukan hangat minimal 20 detik tanpa ngomong apa-apa buat recharge energi pasanganmu.' },
+
+  // --- SPICY / ROMANTIS (TRUTH) ---
+  { type: 'truth', cat: 'spicy', text: 'Bagian fisik atau gestur tubuhku yang mana yang paling bikin kamu susah fokus kalau kita lagi deketan?' },
+  { type: 'truth', cat: 'spicy', text: 'Momen paling romantis atau paling bikin jantung kamu deg-degan selama kita pacaran itu pas lagi ngapain?' },
+  { type: 'truth', cat: 'spicy', text: 'Kalau malam ini kita punya waktu berdua tanpa gangguan siapa-siapa, skenario kencan paling romantis versi kamu kayak gimana?' },
+  { type: 'truth', cat: 'spicy', text: 'Hal manis apa yang sebenarnya sering kamu pengenin aku lakuin tanpa perlu kamu kodein dulu?' },
+  { type: 'truth', cat: 'spicy', text: 'Seberapa sering kamu kepikiran aku di tengah jam sibuk kerja, dan biasanya pas lagi ngapain?' },
+  { type: 'truth', cat: 'spicy', text: 'Dari skala 1–10, seberapa salting kamu kalau aku tiba-tiba natap kamu lama atau bisikin sesuatu?' },
+
+  // --- SPICY / ROMANTIS (DARE) ---
+  { type: 'dare', cat: 'spicy', text: 'Bisikin satu kalimat gombal atau pujian paling jujur ke telinga pasanganmu dengan suara pelan!' },
+  { type: 'dare', cat: 'spicy', text: 'Cium kening atau pipi pasanganmu sekarang, lalu bilang kenapa kamu bersyukur punya dia!' },
+  { type: 'dare', cat: 'spicy', text: 'Genggam tangan pasanganmu dan elus punggung tangannya selama 2 giliran ke depan!' },
+  { type: 'dare', cat: 'spicy', text: 'Ambil 1 foto selfie berdua jarak dekat sekarang dan langsung simpan ke Galeri Berdua!' }
+];
+
+let todCurrentPlayer = 'Lagsya';
+let todCategory = 'all';
+let todUsedTexts = new Set();
+
+function getAllTodCards() {
+  let custom = [];
+  try {
+    custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]');
+  } catch (e) {}
+  return [...DEFAULT_TOD_CARDS, ...custom];
+}
+
+function openTodModal() {
+  openModal('todModal');
+}
+
+function setTodPlayer(name) {
+  todCurrentPlayer = name;
+  document.getElementById('turnLagsya').classList.toggle('active', name === 'Lagsya');
+  document.getElementById('turnAlisya').classList.toggle('active', name === 'Alisya');
+}
+
+function nextTodTurn() {
+  setTodPlayer(todCurrentPlayer === 'Lagsya' ? 'Alisya' : 'Lagsya');
+  const card = document.getElementById('todCard');
+  card.classList.remove('is-truth', 'is-dare');
+  document.getElementById('todBadge').textContent = `GILIRAN ${todCurrentPlayer.toUpperCase()}`;
+  document.getElementById('todText').innerHTML = `Sekarang giliran <b>${todCurrentPlayer}</b>! Pilih <b>Truth</b> atau <b>Dare</b>.`;
+}
+
+function setTodCategory(cat, el) {
+  todCategory = cat;
+  document.querySelectorAll('.tod-cat').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+
+function drawTodCard(mode) {
+  const chosenType = mode === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : mode;
+  const allCards = getAllTodCards();
+
+  let pool = allCards.filter(c =>
+    c.type === chosenType && (todCategory === 'all' || c.cat === todCategory)
+  );
+
+  let unplayed = pool.filter(c => !todUsedTexts.has(c.text));
+  if (!unplayed.length) {
+    pool.forEach(c => todUsedTexts.delete(c.text));
+    unplayed = pool;
+  }
+
+  const picked = unplayed[Math.floor(Math.random() * unplayed.length)];
+  todUsedTexts.add(picked.text);
+
+  const cardEl = document.getElementById('todCard');
+  cardEl.classList.remove('is-truth', 'is-dare');
+  cardEl.style.transform = 'scale(0.96)';
+
+  setTimeout(() => {
+    cardEl.classList.add(chosenType === 'truth' ? 'is-truth' : 'is-dare');
+    cardEl.style.transform = 'scale(1)';
+
+    const catLabels = { chill: '☕ Santai', deep: '🌙 Deep Talk', spicy: '🔥 Romantis' };
+    document.getElementById('todBadge').textContent = `${chosenType.toUpperCase()} • ${todCurrentPlayer.toUpperCase()}`;
+    document.getElementById('todText').textContent = picked.text;
+    document.getElementById('todSub').textContent = `Kategori: ${catLabels[picked.cat] || 'Custom'} • Jawab/lakukan dengan jujur ya!`;
+  }, 120);
+}
+
+function addCustomTod() {
+  const input = document.getElementById('customTodInput');
+  const text = input.value.trim();
+  if (!text) return alert('Tulis dulu pertanyaan atau tantangannya.');
+
+  const type = document.getElementById('customTodType').value;
+  const cat = document.getElementById('customTodCat').value;
+
+  let custom = [];
+  try {
+    custom = JSON.parse(localStorage.getItem('galeri_custom_tod') || '[]');
+  } catch (e) {}
+
+  custom.push({ type, cat, text });
+  localStorage.setItem('galeri_custom_tod', JSON.stringify(custom));
+  input.value = '';
+  showToast('Kartu Truth/Dare baru berhasil ditambahkan!', true);
+}
+
+// =======================================================
+// GALERI, PIN LOCK & DRIVE SYNC
+// =======================================================
 function handleImgError(imgEl, photoId) {
   if (imgEl.dataset.retried === '1') return;
   imgEl.dataset.retried = '1';
