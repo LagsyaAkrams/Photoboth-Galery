@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -51,6 +51,7 @@
         </div>
         <div class="actions">
           <button class="booth-btn" onclick="openPhotobox()">📸 Photobox & GIF</button>
+          <button class="tod-btn" onclick="openCalendarModal()">📅 Kalender</button>
           <button class="tod-btn" onclick="openGamesModal()">🎮 Game & Leaderboard</button>
           <button class="primary" onclick="openModal('uploadModal')">+ Upload Foto</button>
           <button class="secondary" onclick="syncDriveNow()">↻ Sync</button>
@@ -64,6 +65,7 @@
 
     <div class="container">
       <div id="statusToast"></div>
+      <div id="todayAgendaBanner" class="today-banner" style="display:none;"></div>
 
       <div class="filter-bar">
         <div class="tabs">
@@ -79,6 +81,90 @@
       <div class="masonry-gallery" id="galleryGrid"></div>
       <div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
         <button class="secondary" onclick="loadMorePhotos()">Muat Foto Lainnya</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KALENDER & AGENDA BERDUA -->
+  <div class="modal" id="calendarModal">
+    <div class="modal-box wide" style="max-width:920px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="margin:0;">📅 Kalender Kenangan & Janji Berdua</h3>
+        <button class="secondary" onclick="closeModal('calendarModal')">✕ Tutup</button>
+      </div>
+
+      <div class="cal-layout">
+        <!-- Kiri: Grid Kalender Bulanan -->
+        <div class="cal-panel">
+          <div class="cal-header">
+            <button class="secondary" onclick="changeCalMonth(-1)">‹</button>
+            <h4 id="calMonthTitle" style="margin:0; font-family:'Playfair Display', serif; font-size:1.15rem;">Desember 2026</h4>
+            <button class="secondary" onclick="changeCalMonth(1)">›</button>
+          </div>
+
+          <div class="cal-weekdays">
+            <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+
+          <div class="cal-legend">
+            <span><i class="dot-photo"></i> Ada Foto Drive</span>
+            <span><i class="dot-agenda"></i> Ada Janji/Agenda</span>
+            <span><i class="dot-today"></i> Hari Ini</span>
+          </div>
+        </div>
+
+        <!-- Kanan: Detail Tanggal Terpilih + Form Tambah Janji -->
+        <div class="cal-side">
+          <h4 id="selectedDateLabel" style="margin:0 0 10px; font-size:0.95rem;">Pilih Tanggal</h4>
+
+          <div class="cal-section">
+            <div class="cal-section-title">📌 Janji / Agenda di Tanggal Ini</div>
+            <div id="calAgendaList" class="cal-agenda-list">
+              <div class="cal-empty">Belum ada janji di tanggal ini.</div>
+            </div>
+          </div>
+
+          <div class="cal-section">
+            <div class="cal-section-title">+ Tambah Janji Baru (Auto Notif ke 2 Email)</div>
+            <div class="row-2">
+              <div>
+                <label>Tanggal</label>
+                <input type="date" id="agendaDateInput">
+              </div>
+              <div>
+                <label>Jam</label>
+                <input type="time" id="agendaTimeInput" value="19:00">
+              </div>
+            </div>
+            <label>Judul Janji / Rencana</label>
+            <input type="text" id="agendaTitleInput" placeholder="Contoh: Nge-date di Bandung / Anniversary">
+            <label>Catatan (Opsional)</label>
+            <input type="text" id="agendaNoteInput" placeholder="Lokasi atau catatan kecil...">
+            <div class="row-2">
+              <div>
+                <label>Ditambah Oleh</label>
+                <select id="agendaByInput">
+                  <option value="Lagsya">Lagsya</option>
+                  <option value="Alisya">Alisya</option>
+                </select>
+              </div>
+              <div style="display:flex; align-items:flex-end;">
+                <button class="primary" style="width:100%; margin-bottom:12px;" onclick="submitNewAgenda()">Simpan & Kirim Notif</button>
+              </div>
+            </div>
+            <div style="font-size:0.72rem; color:var(--brown-muted); line-height:1.4;">
+              Otomatis diundang ke Google Calendar: <b>lagsya.akr@gmail.com</b> & <b>alisyaputrisabil@gmail.com</b>.
+            </div>
+          </div>
+
+          <div class="cal-section">
+            <div class="cal-section-title">🖼️ Foto Drive di Tanggal Ini</div>
+            <div id="calPhotoStrip" class="cal-photo-strip">
+              <div class="cal-empty">Tidak ada foto di tanggal ini.</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -192,7 +278,6 @@
           <canvas id="boothCanvas" width="2160" height="3240"></canvas>
           <img id="gifPreviewImg" style="display:none; max-width:100%; max-height:420px; border-radius:8px; margin:auto; box-shadow:0 10px 24px rgba(87,62,48,0.16);">
 
-          <!-- MENU SAVE UTAMA (FOTO, GIF, ATAU KEDUANYA) -->
           <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
             <button class="booth-btn" style="width:100%; padding:11px 14px; font-size:0.86rem;" onclick="saveBothToGallery()">✨ Simpan Keduanya (Foto 4K + GIF) ke Drive</button>
 
@@ -226,14 +311,12 @@
         <button class="secondary" onclick="closeModal('gamesModal')">✕ Tutup</button>
       </div>
 
-      <!-- Pilih Pemain Aktif -->
       <div class="tod-turn-bar">
         <span>Pemain:</span>
         <button class="turn-pill active" id="gamePlayerLagsya" onclick="setActiveGamePlayer('Lagsya')">👨🏻 Lagsya</button>
         <button class="turn-pill" id="gamePlayerAlisya" onclick="setActiveGamePlayer('Alisya')">👩🏻 Alisya</button>
       </div>
 
-      <!-- Tab Pilihan Game -->
       <div class="game-tabs">
         <button class="game-tab active" onclick="switchGameTab('matrix', this)">🧩 Matrix</button>
         <button class="game-tab" onclick="switchGameTab('reflex', this)">⚡ Refleks</button>
@@ -241,7 +324,6 @@
         <button class="game-tab" onclick="switchGameTab('tod', this)">🃏 Truth/Dare</button>
       </div>
 
-      <!-- GAME 1: MATRIX MEMORY -->
       <div class="game-panel active" id="panel-matrix">
         <div class="game-header-info">
           <span>Level: <b id="matrixLevel">1</b></span>
@@ -255,7 +337,6 @@
         </div>
       </div>
 
-      <!-- GAME 2: ADU REFLEKS -->
       <div class="game-panel" id="panel-reflex">
         <div class="game-header-info">
           <span>Percobaan: <b id="reflexRound">0/3</b></span>
@@ -268,7 +349,6 @@
         </div>
       </div>
 
-      <!-- GAME 3: URUT ANGKA 1-16 -->
       <div class="game-panel" id="panel-schulte">
         <div class="game-header-info">
           <span>Cari Angka: <b id="schulteTarget" style="color:var(--pink-dark); font-size:1.05rem;">1</b></span>
@@ -280,7 +360,6 @@
         </div>
       </div>
 
-      <!-- GAME 4: TRUTH OR DARE -->
       <div class="game-panel" id="panel-tod" style="text-align:center;">
         <div class="tod-cats">
           <button class="tod-cat active" onclick="setTodCategory('all', this)">✨ Semua</button>
@@ -326,7 +405,6 @@
         </details>
       </div>
 
-      <!-- LEADERBOARD PER GAME -->
       <div class="leaderboard-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <span style="font-weight:800; font-size:0.84rem; color:var(--brown-warm);" id="lbGameTitle">🏆 Leaderboard: Matrix Memory</span>
@@ -418,6 +496,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
