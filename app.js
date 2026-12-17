@@ -1,4 +1,4 @@
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwC2oprq1mzOUvTENjjDzQjacrB4aELHQPaqTLJ0qzSvAfKCZbu_P3s6DcREyZQEzAT/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxUgSCKNY1ek5Tue_TmwadGMteF1kMLDpkdvyiJeK-jOw2KimB_BSS19cpqljda0w/exec';
 const COUPLE_EMAILS = 'lagsya.akr@gmail.com,alisyaputrisabil@gmail.com';
 
 let enteredPin = '';
